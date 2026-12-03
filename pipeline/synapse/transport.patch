@@ -1,0 +1,59 @@
+--- synapse_auto_server.py
++++ synapse_auto_server.py
+@@ -5 +5 @@
+-Set ENDPOINT_BASE_URL before running.
++Set ENDPOINT_BASE_URL and MOAT_READ_TOKEN before running.
+@@ -10 +10 @@
+-from typing import Any
++from typing import Annotated, Any, Literal
+@@ -13,0 +14 @@
++from pydantic import Field
+@@ -18,6 +19 @@
+-@mcp.tool(name="list_alerts", description="GET /v1/alerts")
+-def list_alerts() -> dict:
+-    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/alerts"
+-    headers = {}
+-    resp = requests.get(url, headers=headers)
+-    resp.raise_for_status()
++def read_detector(path: str, params: dict | None = None) -> dict[str, Any]:
+@@ -25,3 +21,14 @@
+-        return resp.json()
+-    except ValueError:
+-        return {"status_code": resp.status_code, "text": resp.text}
++        response = requests.get(
++            f"{os.environ['ENDPOINT_BASE_URL'].rstrip('/')}{path}",
++            headers={"X-Moat-Read-Token": os.environ["MOAT_READ_TOKEN"]},
++            params=params,
++            timeout=(2, 3),
++            allow_redirects=False,
++        )
++    except requests.Timeout:
++        raise RuntimeError("Detector read timed out") from None
++    except requests.RequestException:
++        raise RuntimeError("Detector is unavailable") from None
++    if response.status_code != 200:
++        raise RuntimeError(f"Detector read failed (HTTP {response.status_code})")
++    return response.json()
+@@ -30,10 +37,6 @@
+-@mcp.tool(name="get_alert", description="GET /v1/alerts/{alert_id}")
+-def get_alert(alert_id: Any = None) -> dict:
+-    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/alerts/{alert_id}"
+-    headers = {}
+-    resp = requests.get(url, headers=headers)
+-    resp.raise_for_status()
+-    try:
+-        return resp.json()
+-    except ValueError:
+-        return {"status_code": resp.status_code, "text": resp.text}
++@mcp.tool(name="list_alerts", description="GET /v1/alerts", structured_output=True)
++def list_alerts(
++    limit: Annotated[int, Field(ge=1, le=50, strict=True)] = 20,
++    severity: Literal["high", "medium", "low"] | None = None,
++) -> dict[str, Any]:
++    return read_detector("/v1/alerts", {"limit": limit, "severity": severity})
+@@ -41,0 +45,3 @@
++@mcp.tool(name="get_alert", description="GET /v1/alerts/{alert_id}", structured_output=True)
++def get_alert(alert_id: Annotated[str, Field(pattern=r"^alert-[0-9]{3}$")]) -> dict[str, Any]:
++    return read_detector(f"/v1/alerts/{alert_id}")
+@@ -42,0 +49 @@
++

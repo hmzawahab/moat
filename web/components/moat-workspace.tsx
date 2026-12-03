@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import {
   Activity, ArrowDownUp, ChevronLeft, ChevronRight, CircleDot, Cpu, ListFilter, Logs, Pause,
-  Play, Radio, RefreshCw, RotateCcw, Shield, Workflow,
+  LogOut, Play, Radio, RefreshCw, RotateCcw, Shield, Workflow,
 } from "lucide-react";
 import { Alert as Notice, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,8 @@ const sections = [
 type Section = typeof sections[number]["name"];
 type Selection = { alert: Alert; through: string };
 
-export function MoatWorkspace() {
+export function MoatWorkspace({ role, hosted }: { role: "analyst" | "viewer"; hosted: boolean }) {
+  const analyst = role === "analyst";
   const [section, setSection] = useState<Section>("Alert queue");
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState<Selection>();
@@ -80,7 +81,7 @@ export function MoatWorkspace() {
         <span className="hidden text-base font-semibold tracking-tight sm:inline">Moat</span>
       </div>
       <nav aria-label="Workspace sections" className="flex min-w-0 items-center gap-1 lg:flex-1 lg:flex-col lg:items-stretch">
-        {sections.map(item => <Button key={item.name} variant={section === item.name ? "secondary" : "ghost"}
+        {sections.filter(item => analyst || item.name !== "Audit").map(item => <Button key={item.name} variant={section === item.name ? "secondary" : "ghost"}
           aria-current={section === item.name ? "page" : undefined}
           aria-label={item.name} onClick={() => setSection(item.name)} className="min-w-0 justify-start lg:w-full">
           <item.icon className="size-4" /> <span className="hidden min-[420px]:inline">{item.name}</span>
@@ -90,14 +91,14 @@ export function MoatWorkspace() {
         <div className="flex items-center gap-2 text-xs font-medium"><Radio className="size-3.5 text-chart-1" /> Replay workspace</div>
         <p className="mt-1 text-xs text-muted-foreground">Recorded traffic</p>
       </div>
-      <div className="lg:hidden"><ThemeMenu /></div>
+      <div className="flex items-center gap-1 lg:hidden"><ThemeMenu />{hosted && <SignOut />}</div>
     </aside>
     <main id="main" className="min-w-0">
       <header className="flex min-h-14 items-center justify-between border-b px-4 sm:px-7">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Workflow className="size-4" aria-hidden="true" /><span>Workspace</span><span aria-hidden="true">/</span><span className="font-medium text-foreground">{section}</span>
         </div>
-        <div className="hidden lg:block"><ThemeMenu /></div>
+        <div className="hidden items-center gap-1 lg:flex"><ThemeMenu />{hosted && <SignOut />}</div>
       </header>
       <div className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -105,13 +106,13 @@ export function MoatWorkspace() {
             <p className="mt-1 text-sm text-muted-foreground">{model?.data?.dataset ?? "Archived network flows"}</p></div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={refresh}><RefreshCw /> Refresh</Button>
-            {current ? <>
+            {analyst && (current ? <>
               {["running", "paused"].includes(current.status) &&
                 <Button variant="outline" size="sm" disabled={pending} onClick={() => void command(current.status === "running" ? "pause" : "resume")}>
                   {current.status === "running" ? <><Pause /> Pause</> : <><Play /> Resume</>}
                 </Button>}
               <Button size="sm" disabled={pending} onClick={() => void command("reset")}><RotateCcw /> Reset replay</Button>
-            </> : <Button size="sm" disabled={pending || replay?.data === undefined} onClick={() => void command("start")}><Play /> Start replay</Button>}
+            </> : <Button size="sm" disabled={pending || replay?.data === undefined} onClick={() => void command("start")}><Play /> Start replay</Button>)}
           </div>
         </div>
         {(replay?.error || model?.error || actionError) && <Notice variant="destructive"><AlertDescription>
@@ -164,14 +165,21 @@ export function MoatWorkspace() {
                 </div>}
               </CardContent>
             </Card>
-            <CasePanel key={active?.alert.alert_id ?? "empty"} alert={active?.alert} through={through} close={() => setSelection(undefined)} />
+            <CasePanel key={active?.alert.alert_id ?? "empty"} alert={active?.alert} through={through}
+              analyst={analyst} close={() => setSelection(undefined)} />
           </div>
         </>}
-        {section === "Detector" && <DetectorPanel model={model?.data} refresh={refresh} />}
-        {section === "Audit" && <AuditPanel runId={current?.run_id} revision={revision} />}
+        {section === "Detector" && <DetectorPanel model={model?.data} refresh={refresh} analyst={analyst} />}
+        {section === "Audit" && analyst && <AuditPanel runId={current?.run_id} revision={revision} />}
       </div>
     </main>
   </div>;
+}
+
+function SignOut() {
+  return <form action="/api/auth/logout" method="post">
+    <Button type="submit" variant="ghost" size="icon" aria-label="Sign out"><LogOut /></Button>
+  </form>;
 }
 
 function Metric({ label, value, detail, icon: Icon, progress, mono }: {

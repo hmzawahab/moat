@@ -20,9 +20,13 @@ export function Severity({ severity }: { severity: Alert["severity"] }) {
   return <Badge variant="secondary" className={`capitalize ${color}`}>{severity}</Badge>;
 }
 
-export function CasePanel({ alert, through, close }: { alert?: Alert; through?: string; close: () => void }) {
+export function CasePanel({ alert, through, close, analyst }: {
+  alert?: Alert; through?: string; close: () => void; analyst: boolean;
+}) {
   if (!alert || !through) return <Card className="h-full">
-    <CardHeader><CardTitle>Case review</CardTitle><CardDescription>Select an alert to inspect its evidence, investigate, or record a decision.</CardDescription></CardHeader>
+    <CardHeader><CardTitle>Case review</CardTitle><CardDescription>
+      {analyst ? "Select an alert to inspect its evidence, investigate, or record a decision." : "Select an alert to inspect its evidence."}
+    </CardDescription></CardHeader>
     <CardContent className="flex min-h-28 items-center justify-center text-muted-foreground"><Search className="size-6" aria-hidden="true" /></CardContent>
   </Card>;
   return <Card className="min-w-0">
@@ -36,12 +40,12 @@ export function CasePanel({ alert, through, close }: { alert?: Alert; through?: 
       <code className="break-all text-xs text-muted-foreground">{alert.alert_id}</code>
     </CardHeader>
     <CardContent>
-      <Tabs key={alert.alert_id} defaultValue="investigation">
-        <TabsList className="max-w-full"><TabsTrigger value="investigation">Investigation</TabsTrigger>
-          <TabsTrigger value="evidence">Evidence</TabsTrigger><TabsTrigger value="decisions">Decisions</TabsTrigger></TabsList>
-        <TabsContent value="investigation" className="mt-3"><InvestigationPanel alert={alert} through={through} /></TabsContent>
+      <Tabs key={alert.alert_id} defaultValue={analyst ? "investigation" : "evidence"}>
+        <TabsList className="max-w-full">{analyst && <TabsTrigger value="investigation">Investigation</TabsTrigger>}
+          <TabsTrigger value="evidence">Evidence</TabsTrigger>{analyst && <TabsTrigger value="decisions">Decisions</TabsTrigger>}</TabsList>
+        {analyst && <TabsContent value="investigation" className="mt-3"><InvestigationPanel alert={alert} through={through} /></TabsContent>}
         <TabsContent value="evidence" className="mt-3"><FlowPanel runId={alert.run_id} through={through} flowId={alert.flow_id} /></TabsContent>
-        <TabsContent value="decisions" className="mt-3"><CaseDecisions alert={alert} /></TabsContent>
+        {analyst && <TabsContent value="decisions" className="mt-3"><CaseDecisions alert={alert} /></TabsContent>}
       </Tabs>
     </CardContent>
   </Card>;

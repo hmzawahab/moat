@@ -43,7 +43,7 @@ MOAT_INTERNAL_INVESTIGATION=http://127.0.0.1:18758 \
 pnpm dev --hostname 127.0.0.1
 ```
 
-Open [localhost:3000](http://localhost:3000/) and start the replay. This preview uses the local analyst identity and expects loopback binding. Public hosting requires sign-in, server-side role mapping, and verification on the deployed stack.
+Open [localhost:3000](http://localhost:3000/) and start the replay. This preview uses the local analyst identity and expects loopback binding. The hosted dashboard supports OpenID Connect with separate viewer and analyst access. [Hosted deployment](../docs/moat-hosting.md)
 
 ## Checks
 
@@ -52,3 +52,5 @@ pnpm exec tsc --noEmit
 pnpm lint
 pnpm build
 ```
+
+The hosted smoke test runs the production dashboard and private API against an empty PostgreSQL database, using a loopback TLS identity provider. Set `DATABASE_URL` to the disposable database and run `uv run --all-groups --locked python -m tests.hosted_smoke` from the repository root after the frontend build.

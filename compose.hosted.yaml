@@ -1,0 +1,41 @@
+services:
+  moat-app:
+    profiles: [streamlit]
+
+  detector-api:
+    build:
+      args:
+        DEPENDENCY_GROUP: hosted
+    command: [uvicorn, api.hosted:app, --host, 0.0.0.0, --port, "8000"]
+    environment:
+      MOAT_INTERNAL_API: http://127.0.0.1:8000
+      MOAT_AUTH_MODE: ${MOAT_AUTH_MODE:-oidc}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      MOAT_NVIDIA_MODEL: ${MOAT_NVIDIA_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+
+  dashboard:
+    build:
+      context: ./web
+    environment:
+      MOAT_INTERNAL_API: http://detector-api:8000
+      MOAT_INTERNAL_INVESTIGATION: http://detector-api:8000
+      MOAT_PUBLIC_ORIGIN: ${MOAT_PUBLIC_ORIGIN:-}
+      MOAT_AUTH_MODE: ${MOAT_AUTH_MODE:-oidc}
+      MOAT_LOCAL_PREVIEW: ${MOAT_LOCAL_PREVIEW:-0}
+      MOAT_OIDC_ISSUER: ${MOAT_OIDC_ISSUER:-}
+      MOAT_OIDC_CLIENT_ID: ${MOAT_OIDC_CLIENT_ID:-}
+      MOAT_OIDC_CLIENT_SECRET: ${MOAT_OIDC_CLIENT_SECRET:-}
+      MOAT_SESSION_SECRET: ${MOAT_SESSION_SECRET:-}
+      MOAT_ANALYST_SUBJECTS: ${MOAT_ANALYST_SUBJECTS:-}
+      MOAT_VIEWER_SUBJECTS: ${MOAT_VIEWER_SUBJECTS:-}
+      MOAT_READ_TOKEN: ${MOAT_READ_TOKEN:?Set MOAT_READ_TOKEN in .env}
+      MOAT_REPLAY_TOKEN: ${MOAT_REPLAY_TOKEN:-}
+      MOAT_INVESTIGATION_TOKEN: ${MOAT_INVESTIGATION_TOKEN:-}
+      MOAT_ANALYST_TOKEN: ${MOAT_ANALYST_TOKEN:-}
+    ports:
+      - "127.0.0.1:${MOAT_NEXT_PORT:-3000}:3000"
+    depends_on:
+      detector-api:
+        condition: service_healthy

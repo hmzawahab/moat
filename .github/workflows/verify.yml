@@ -1,0 +1,59 @@
+name: Verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: moat
+          POSTGRES_USER: moat
+          POSTGRES_PASSWORD: moat-ci-fixture
+        ports: ["5432/tcp"]
+        options: >-
+          --health-cmd "pg_isready -U moat -d moat"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: uv run --all-groups --locked pytest -q
+      - run: sh pipeline/synapse/generate.sh --check
+      - run: npm install --global pnpm@12.18.0
+      - working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - run: uv run --all-groups --locked python -m tests.hosted_smoke
+        env:
+          DATABASE_URL: postgresql://moat:moat-ci-fixture@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/moat
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag moat-dashboard:ci ./web
+      - run: docker build --build-arg DEPENDENCY_GROUP=hosted --file deployment/Dockerfile --tag moat-backend:ci .

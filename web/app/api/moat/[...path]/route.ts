@@ -1,5 +1,6 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { currentUser, previewCookie, sameOrigin, site } from "@/lib/server/access";
 
 const rules = [
   ["GET", /^model\/status$|^replays\/current$/, "read", []],
@@ -15,14 +16,11 @@ const rules = [
   ["PUT", /^proposals\/[0-9a-f-]{36}\/decision$|^alerts\/alert-[0-9a-f]{32}\/verdict$/, "analyst", []],
 ] as const;
 
-const cookieName = "moat-preview-session";
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-function analystAssertion(secret: string) {
+function analystAssertion(secret: string, subject: string) {
   const now = Math.floor(Date.now() / 1000);
   const header = Buffer.from(JSON.stringify({ typ: "JWT", alg: "HS256" })).toString("base64url");
   const payload = Buffer.from(JSON.stringify({
-    iss: "moat-dashboard", aud: "moat-analyst-api", sub: "local-analyst", scope: "analyst",
+    iss: "moat-dashboard", aud: "moat-analyst-api", sub: subject, scope: "analyst",
     iat: now, exp: now + 120,
   })).toString("base64url");
   const signingKey = createHmac("sha256", secret).update("moat:analyst-assertion:v1").digest();
@@ -31,22 +29,24 @@ function analystAssertion(secret: string) {
 }
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
-  const origin = process.env.MOAT_PUBLIC_ORIGIN;
-  if (process.env.MOAT_LOCAL_PREVIEW !== "1" || !origin ||
-      !["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname) ||
-      request.headers.get("host") !== new URL(origin).host) {
-    return NextResponse.json({ detail: "The local preview is unavailable on this origin." }, { status: 403 });
+  const access = site(request.headers);
+  if (!access) {
+    return NextResponse.json({ detail: "The dashboard is unavailable on this origin." }, { status: 403 });
   }
-  if (request.method !== "GET" && request.headers.get("origin") !== origin) {
+  if (request.method !== "GET" && !sameOrigin(request.headers, access.origin)) {
     return NextResponse.json({ detail: "Use the dashboard to submit this action." }, { status: 403 });
   }
   const path = (await context.params).path.join("/");
   const rule = rules.find(([method, pattern]) => request.method === method && pattern.test(path));
   if (!rule) return NextResponse.json({ detail: "Unknown dashboard request." }, { status: 404 });
   const [, , scope, parameters] = rule;
+  const user = await currentUser(access, request.cookies);
+  if (!user) return NextResponse.json({ detail: "Sign in to continue." }, { status: 401 });
+  if (user.role !== "analyst" && scope !== "read") {
+    return NextResponse.json({ detail: "This action requires an analyst account." }, { status: 403 });
+  }
 
-  const currentSession = request.cookies.get(cookieName)?.value;
-  const sessionId = currentSession && uuid.test(currentSession) ? currentSession : randomUUID();
+  const sessionId = user.sessionId;
   const query = new URLSearchParams(request.nextUrl.search);
   const allowed = new Set<string>(parameters);
   for (const key of query.keys()) {
@@ -83,7 +83,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const response = await fetch(`${backend}/v1/${path}?${query}`, {
       method: request.method,
       headers: {
-        [credential[0]!]: scope === "analyst" ? analystAssertion(credential[1]) : credential[1],
+        [credential[0]!]: scope === "analyst" ? analystAssertion(credential[1], user.subject) : credential[1],
         "Content-Type": "application/json",
       },
       body, cache: "no-store", signal: AbortSignal.timeout(scope === "workflow" ? 60_000 : 6_000),
@@ -91,7 +91,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const value = await response.json();
     const result = NextResponse.json(response.status >= 500 ? { detail: "The dashboard service is temporarily unavailable." } : value,
       { status: response.status, headers: { "Cache-Control": "no-store" } });
-    if (sessionId !== currentSession) result.cookies.set(cookieName, sessionId, { httpOnly: true, sameSite: "strict", path: "/" });
+    if (access.mode === "local" && sessionId !== request.cookies.get(previewCookie)?.value) {
+      result.cookies.set(previewCookie, sessionId, { httpOnly: true, sameSite: "strict", path: "/" });
+    }
     return result;
   } catch {
     return NextResponse.json({ detail: "The dashboard service could not be reached. Try again." }, { status: 502 });

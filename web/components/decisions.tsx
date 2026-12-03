@@ -129,12 +129,12 @@ export function CaseDecisions({ alert }: { alert: Alert }) {
   </div>;
 }
 
-export function DetectorPanel({ model, refresh }: { model?: Model; refresh: () => void }) {
+export function DetectorPanel({ model, refresh, analyst }: { model?: Model; refresh: () => void; analyst: boolean }) {
   const now = useClock();
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
-  const jobs = useMoat<Candidate[]>("adaptation/jobs", revision, 3000);
-  const plans = useMoat<Proposal[]>("proposals", revision, 3000);
+  const jobs = useMoat<Candidate[]>(analyst ? "adaptation/jobs" : null, revision, 3000);
+  const plans = useMoat<Proposal[]>(analyst ? "proposals" : null, revision, 3000);
   const ready = new Set(jobs?.data?.filter(job => job.status === "ready").map(job => job.job_id));
   const pending = plans?.data?.filter(plan => !plan.decision &&
     ((plan.kind === "train" && Date.parse(plan.expires_at) > now) ||
@@ -155,7 +155,7 @@ export function DetectorPanel({ model, refresh }: { model?: Model; refresh: () =
         <div><p className="text-xs text-muted-foreground">Alert threshold</p><p className="mt-1 font-mono text-sm">{model.threshold.toFixed(4)}</p></div>
       </CardContent>}
     </Card>
-    <Card><CardHeader><CardTitle>Adaptation</CardTitle><CardDescription>Review candidate training and promotion proposals.</CardDescription></CardHeader>
+    {analyst && <Card><CardHeader><CardTitle>Adaptation</CardTitle><CardDescription>Review candidate training and promotion proposals.</CardDescription></CardHeader>
       <CardContent className="space-y-3">
         {(jobs?.error || plans?.error || error) && <p role="alert" className="text-sm text-destructive">{jobs?.error ?? plans?.error ?? error}</p>}
         {jobs?.data?.length ? <Table><TableHeader><TableRow><TableHead>Candidate</TableHead><TableHead>Status</TableHead><TableHead>Evaluation</TableHead></TableRow></TableHeader>
@@ -168,7 +168,7 @@ export function DetectorPanel({ model, refresh }: { model?: Model; refresh: () =
             <Button size="sm" variant="outline" onClick={() => void renew(plan)}>Refresh promotion preview</Button>}
         </div>) : <p className="text-sm text-muted-foreground">No proposals are awaiting review.</p>}
       </CardContent>
-    </Card>
+    </Card>}
   </div>;
 }
 

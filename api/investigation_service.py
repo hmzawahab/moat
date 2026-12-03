@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from pydantic import ValidationError
 
 from pipeline.investigation.contracts import CaseRequest, Investigation, Question, ScopeGrant
@@ -14,6 +14,7 @@ from pipeline.investigation.references import ReferenceIndex
 from pipeline.investigation.workflow import investigate
 
 app = FastAPI(title="Moat Investigation Service")
+router = APIRouter()
 
 
 class InvestigationRequest(CaseRequest):
@@ -33,7 +34,7 @@ def reference_index():
     return ReferenceIndex()
 
 
-@app.post("/v1/investigate")
+@router.post("/v1/investigate")
 async def run_investigation(body: InvestigationRequest, token: Annotated[str, Depends(service_token)]) -> Investigation:
     base_url = os.environ["MOAT_INTERNAL_API"]
     selection = body.model_dump(mode="json", include={"run_id", "alert_id", "through"})
@@ -64,3 +65,6 @@ async def run_investigation(body: InvestigationRequest, token: Annotated[str, De
     except (httpx.RequestError, ValidationError):
         raise HTTPException(status_code=502, detail="The investigation service could not read the replay") from None
     return result
+
+
+app.include_router(router)

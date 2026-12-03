@@ -7,8 +7,10 @@
 -from typing import Any
 +from typing import Annotated, Any, Literal
 @@ -13,0 +14 @@
-+from pydantic import Field
-@@ -18,6 +19 @@
++from pydantic import AwareDatetime, Field
+@@ -15,0 +17 @@
++RunID = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+@@ -18,6 +20 @@
 -@mcp.tool(name="list_alerts", description="GET /v1/alerts")
 -def list_alerts() -> dict:
 -    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/alerts"
@@ -16,7 +18,7 @@
 -    resp = requests.get(url, headers=headers)
 -    resp.raise_for_status()
 +def read_detector(path: str, params: dict | None = None) -> dict[str, Any]:
-@@ -25,3 +21,14 @@
+@@ -25,3 +22,14 @@
 -        return resp.json()
 -    except ValueError:
 -        return {"status_code": resp.status_code, "text": resp.text}
@@ -34,7 +36,7 @@
 +    if response.status_code != 200:
 +        raise RuntimeError(f"Detector read failed (HTTP {response.status_code})")
 +    return response.json()
-@@ -30,10 +37,6 @@
+@@ -30,10 +38,12 @@
 -@mcp.tool(name="get_alert", description="GET /v1/alerts/{alert_id}")
 -def get_alert(alert_id: Any = None) -> dict:
 -    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/alerts/{alert_id}"
@@ -49,11 +51,23 @@
 +def list_alerts(
 +    limit: Annotated[int, Field(ge=1, le=50, strict=True)] = 20,
 +    severity: Literal["high", "medium", "low"] | None = None,
++    run_id: RunID | None = None,
++    through: AwareDatetime | None = None,
++    offset: Annotated[int, Field(ge=0, le=5000, strict=True)] = 0,
 +) -> dict[str, Any]:
-+    return read_detector("/v1/alerts", {"limit": limit, "severity": severity})
-@@ -41,0 +45,3 @@
++    return read_detector("/v1/alerts", {
++        "limit": limit, "severity": severity, "run_id": run_id,
++        "through": through.isoformat() if through else None, "offset": offset,
++    })
+@@ -41,0 +52,9 @@
 +@mcp.tool(name="get_alert", description="GET /v1/alerts/{alert_id}", structured_output=True)
-+def get_alert(alert_id: Annotated[str, Field(pattern=r"^alert-[0-9]{3}$")]) -> dict[str, Any]:
-+    return read_detector(f"/v1/alerts/{alert_id}")
-@@ -42,0 +49 @@
++def get_alert(
++    alert_id: Annotated[str, Field(pattern=r"^alert-(?:[0-9]{3}|[0-9a-f]{32})$")],
++    run_id: RunID | None = None,
++    through: AwareDatetime | None = None,
++) -> dict[str, Any]:
++    return read_detector(f"/v1/alerts/{alert_id}", {
++        "run_id": run_id, "through": through.isoformat() if through else None,
++    })
+@@ -42,0 +62 @@
 +

@@ -1,0 +1,11 @@
+services:
+  detector-api:
+    environment:
+      MOAT_BUNDLE_DIR: /app/benchmark
+    volumes:
+      - type: bind
+        source: ./data_prep/artifacts/cic-ids2017-v1
+        target: /app/benchmark
+        read_only: true
+        bind:
+          create_host_path: false

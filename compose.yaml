@@ -23,6 +23,9 @@ services:
     environment:
       DATABASE_URL: postgresql://moat:${MOAT_DB_PASSWORD:?Set MOAT_DB_PASSWORD in .env}@db:5432/moat
       MOAT_READ_TOKEN: ${MOAT_READ_TOKEN:?Set MOAT_READ_TOKEN in .env}
+      MOAT_REPLAY_TOKEN: ${MOAT_REPLAY_TOKEN:-}
+      MOAT_REPLAY_INTERVAL: ${MOAT_REPLAY_INTERVAL:-1}
+      MOAT_REPLAY_BATCH_SIZE: ${MOAT_REPLAY_BATCH_SIZE:-8}
     depends_on:
       db:
         condition: service_healthy
@@ -42,6 +45,7 @@ services:
     environment:
       ENDPOINT_BASE_URL: http://detector-api:8000
       MOAT_READ_TOKEN: ${MOAT_READ_TOKEN:?Set MOAT_READ_TOKEN in .env}
+      MOAT_REPLAY_TOKEN: ${MOAT_REPLAY_TOKEN:-}
     ports:
       - "127.0.0.1:${MOAT_UI_PORT:-8501}:8501"
     depends_on:

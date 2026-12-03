@@ -13,4 +13,4 @@ The corrected release page provides a public download and attribution. Redistrib
 | Members | `monday.csv`, `tuesday.csv`, `wednesday.csv`, `thursday.csv`, `friday.csv` |
 | Headers | All five files share the same 91 columns. They include `id`, `Flow ID`, `Src IP`, `Src Port`, `Dst IP`, `Dst Port`, `Protocol`, `Timestamp`, `Label`, and `Attempted Category`. |
 
-Download `CICIDS2017_improved.zip` from the authors and run `shasum -a 256 data_prep/downloads/CICIDS2017_improved.zip` from the repository root to verify the local copy against this fingerprint. Module 2 assigns demo host IDs and freezes the data partitions before model training.
+Download `CICIDS2017_improved.zip` from the authors and run `shasum -a 256 data_prep/downloads/CICIDS2017_improved.zip` from the repository root to verify the local copy against this fingerprint. Preparation assigns stable demo host IDs and freezes the four data partitions before model training. [Baseline evaluation and split policy](../docs/moat-detector-baseline.md)

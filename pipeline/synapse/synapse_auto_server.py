@@ -11,9 +11,10 @@ from typing import Annotated, Any, Literal
 
 import requests
 from mcp.server.fastmcp import FastMCP
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 mcp = FastMCP("moat-detector")
+RunID = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 
 
 def read_detector(path: str, params: dict | None = None) -> dict[str, Any]:
@@ -38,13 +39,25 @@ def read_detector(path: str, params: dict | None = None) -> dict[str, Any]:
 def list_alerts(
     limit: Annotated[int, Field(ge=1, le=50, strict=True)] = 20,
     severity: Literal["high", "medium", "low"] | None = None,
+    run_id: RunID | None = None,
+    through: AwareDatetime | None = None,
+    offset: Annotated[int, Field(ge=0, le=5000, strict=True)] = 0,
 ) -> dict[str, Any]:
-    return read_detector("/v1/alerts", {"limit": limit, "severity": severity})
+    return read_detector("/v1/alerts", {
+        "limit": limit, "severity": severity, "run_id": run_id,
+        "through": through.isoformat() if through else None, "offset": offset,
+    })
 
 
 @mcp.tool(name="get_alert", description="GET /v1/alerts/{alert_id}", structured_output=True)
-def get_alert(alert_id: Annotated[str, Field(pattern=r"^alert-[0-9]{3}$")]) -> dict[str, Any]:
-    return read_detector(f"/v1/alerts/{alert_id}")
+def get_alert(
+    alert_id: Annotated[str, Field(pattern=r"^alert-(?:[0-9]{3}|[0-9a-f]{32})$")],
+    run_id: RunID | None = None,
+    through: AwareDatetime | None = None,
+) -> dict[str, Any]:
+    return read_detector(f"/v1/alerts/{alert_id}", {
+        "run_id": run_id, "through": through.isoformat() if through else None,
+    })
 
 
 if __name__ == "__main__":

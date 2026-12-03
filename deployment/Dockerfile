@@ -5,10 +5,18 @@ COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 ARG DEPENDENCY_GROUP
-RUN uv sync --locked --only-group "$DEPENDENCY_GROUP"
+RUN if [ "$DEPENDENCY_GROUP" = api ]; then \
+        uv sync --locked --only-group api --only-group detector; \
+    else \
+        uv sync --locked --only-group "$DEPENDENCY_GROUP"; \
+    fi
 ENV PATH="/app/.venv/bin:$PATH"
 COPY api ./api
+COPY data_prep ./data_prep
 COPY pipeline ./pipeline
 COPY ui ./ui
+RUN if [ "$DEPENDENCY_GROUP" = api ]; then \
+        python -m pipeline.train --synthetic --output /app/demo-bundle; \
+    fi
 RUN useradd --create-home moat
 USER moat

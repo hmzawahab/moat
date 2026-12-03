@@ -1,0 +1,14 @@
+[theme]
+base = "dark"
+primaryColor = "#64DDB8"
+backgroundColor = "#101820"
+secondaryBackgroundColor = "#1B2732"
+textColor = "#EAF0F4"
+linkColor = "#82DDC2"
+font = "sans-serif"
+baseRadius = "0.45rem"
+borderColor = "#354752"
+showWidgetBorder = true
+dataframeBorderColor = "#354752"
+dataframeHeaderBackgroundColor = "#263642"
+chartCategoricalColors = ["#64DDB8", "#EDB675", "#95B6ED"]

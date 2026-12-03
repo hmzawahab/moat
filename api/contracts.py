@@ -41,6 +41,13 @@ class FlowPage(BaseModel):
     next_offset: int | None = None
 
 
+class TrafficBucket(BaseModel):
+    start_at: AwareDatetime
+    end_at: AwareDatetime
+    flows: int
+    alerts: int
+
+
 class ReplayRun(BaseModel):
     run_id: str
     status: Literal["running", "paused", "completed", "superseded", "interrupted"]

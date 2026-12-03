@@ -15,6 +15,7 @@ COPY api ./api
 COPY data_prep ./data_prep
 COPY pipeline ./pipeline
 COPY ui ./ui
+COPY .streamlit/config.toml ./.streamlit/config.toml
 RUN if [ "$DEPENDENCY_GROUP" = api ]; then \
         python -m pipeline.train --synthetic --output /app/demo-bundle; \
     fi

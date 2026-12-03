@@ -2,13 +2,13 @@
 
 ## Review an alert
 
-In **Analyst decisions**, select an alert and choose **Preview simulated block**. Review the target, alert, flow, replay, detector version, and expiry. Approve to mark the host in that replay’s simulated blocklist. Reject to record the decision with the blocklist intact. Archived flow records stay visible.
+Select an alert in **Triage** and choose **Decisions**, then **Preview simulated block**. Review the target, alert, flow, replay, detector version, and expiry. Approve to mark the host in that replay’s simulated blocklist. Reject to record the decision with the blocklist intact. **Audit** shows the replay’s blocklist and recorded decision. Archived flow records stay visible.
 
 Use **Save verdict** to record `confirmed`, `false_alarm`, or `uncertain` for the reviewed detector version. The action decision and the verdict are independent. An analyst may confirm an alert and reject the simulated block. Repeat submissions use the original request identity. Expired previews require a new approval.
 
 ## Evaluate and promote a candidate
 
-The worker checks for new feedback every 10 seconds by default. Change the interval with `MOAT_ADAPT_INTERVAL`. It groups up to 64 latest resolved reviews of individual flows from the reserved feedback partition and shows the reviewed evidence before training approval. A newer verdict on a selected flow invalidates the previous batch.
+Open **Detector** to review the active model, candidate jobs, and approval requests. The worker checks for new feedback every 10 seconds by default. Change the interval with `MOAT_ADAPT_INTERVAL`. It groups up to 64 latest resolved reviews of individual flows from the reserved feedback partition and shows the reviewed evidence before training approval. A newer verdict on a selected flow invalidates the previous batch.
 
 Evaluation first tries a threshold change. If that fails the gate, the worker may fit a fresh Random Forest with the frozen training partition and the approved feedback. The default is two approved reviews in each class for a refit. Set `MOAT_ADAPT_MIN_PER_CLASS` to change the requirement. The bundle’s checksum-verified `adaptation.npz` contains the training and validation matrices and eligible replay IDs. Re-export older bundles to a new directory to enable candidate evaluation. [scikit-learn classification thresholds](https://scikit-learn.org/stable/modules/classification_threshold.html)
 

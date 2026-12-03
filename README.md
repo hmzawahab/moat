@@ -67,9 +67,11 @@ docker compose -f compose.yaml -f compose.benchmark.yaml up --build --wait
 
 The build includes the synthetic fixture. The benchmark override mounts the local bundle read-only. [Baseline results and evaluation protocol](docs/moat-detector-baseline.md)
 
-## Investigate an alert
+## Operate the analyst dashboard
 
-Start a replay, pick an alert, and select **Investigate alert**. Moat shows the tool activity, the archived flow evidence, and local references. A follow-up about this week uses the seven days ending at the case’s replay timestamp. [Investigation behavior and runbooks](docs/moat-investigation.md)
+Start a replay and select a row in **Triage**, or use **Select alert**. The traffic timeline switches to that host and uses the visible replay cutoff. Choose **Timeline data** to view the flow counts in a table. **Refresh queue** advances the cutoff while keeping your selected alert.
+
+In the selected case, choose **Investigate alert** to see the archived evidence, references, and tool activity. Open a cited flow from the evidence picker. A chat question about this week uses the seven days ending at the investigation’s replay timestamp. [Investigation behavior and runbooks](docs/moat-investigation.md)
 
 Set `NVIDIA_API_KEY` in the ignored `.env` to enable NVIDIA NIM assessments. Moat defaults to `nvidia/nemotron-3.5-lightning-30b-a3b`. With a Claude-only configuration, set `ANTHROPIC_API_KEY` to use `claude-haiku-5-5`. Use `docker compose up -d moat-app` to recreate the app with the updated environment. If the provider is unavailable, the investigation reports an inconclusive result with the evidence it collected. [NVIDIA NIM endpoint](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/apireference)
 
@@ -82,4 +84,10 @@ docker compose exec -T moat-app python - --live < tests/module3_smoke.py
 
 ## Review alerts and candidates
 
-Open **Analyst decisions** to select an alert, preview a simulated block, or record a verdict. The detector worker groups eligible verdicts into training proposals. Candidates that pass validation appear with their metrics and a separate promotion approval. [Decision workflow, authentication, and verification](docs/moat-decisions.md)
+Choose **Decisions** on the selected alert to preview a simulated block or record a verdict. **Detector** shows the active threshold, proposed evaluations, and candidate promotion approvals. **Audit** shows the current replay’s simulated blocklist and decision history. [Decision workflow, authentication, and verification](docs/moat-decisions.md)
+
+The dashboard AppTest suite covers empty and degraded states, stable alert selection, chat isolation, and approval reruns.
+
+```sh
+uv run --all-groups --locked pytest -q tests/test_dashboard.py
+```

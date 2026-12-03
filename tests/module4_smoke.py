@@ -89,6 +89,21 @@ def exercise(base, env, selected_flow):
     scope = request("POST", "/v1/investigations/scope", investigation, json={
         "run_id": run, "alert_id": feedback["alert_id"], "through": first_state["observed_at"],
     })
+    timeline = f"/v1/replays/{run}/timeline"
+    cutoff = feedback["event_time"]
+    totals = request("GET", timeline, read, params={"through": first_state["observed_at"]})
+    assert 0 < len(totals) <= 32
+    assert sum(bucket["flows"] for bucket in totals) == first_state["total_flows"]
+    host_params = {"through": cutoff, "host_id": feedback["host_id"]}
+    by_host = request("GET", timeline, read, params=host_params)
+    request("GET", timeline, {SCOPE_HEADER: scope["token"]}, params=host_params, expected=403)
+    with connect() as db:
+        expected = db.execute(
+            "SELECT count(*) AS n FROM replay_flows WHERE run_id = %s AND event_time <= %s "
+            "AND %s IN (source_host_id, destination_host_id)", (run, cutoff, feedback["host_id"]),
+        ).fetchone()["n"]
+    assert sum(bucket["flows"] for bucket in by_host) == expected > 0
+    print("PASS bounded replay-time timeline counts and host scope")
     request("PUT", f"/v1/proposals/{plan['proposal_id']}/decision", {SCOPE_HEADER: scope["token"]},
             expected=401, json={"choice": "approve", "preview": plan["preview"]})
     request("PUT", f"/v1/proposals/{plan['proposal_id']}/decision", expected=401,

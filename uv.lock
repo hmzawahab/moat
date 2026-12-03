@@ -1054,6 +1054,7 @@ api = [
     { name = "uvicorn" },
 ]
 app = [
+    { name = "altair" },
     { name = "chromadb" },
     { name = "httpx" },
     { name = "langchain-anthropic" },
@@ -1082,6 +1083,7 @@ api = [
     { name = "uvicorn", specifier = ">=0.34,<1" },
 ]
 app = [
+    { name = "altair", specifier = ">=5,<7" },
     { name = "chromadb", specifier = ">=1,<2" },
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "langchain-anthropic", specifier = ">=1.1,<2" },
@@ -1089,7 +1091,7 @@ app = [
     { name = "mcp", specifier = ">=1.12,<2" },
     { name = "requests", specifier = ">=2.32,<3" },
     { name = "scikit-learn", specifier = ">=1.7,<2" },
-    { name = "streamlit", extras = ["auth"], specifier = ">=1.50,<2" },
+    { name = "streamlit", extras = ["auth"], specifier = ">=1.68,<2" },
 ]
 detector = [
     { name = "joblib", specifier = ">=1.4,<2" },

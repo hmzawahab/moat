@@ -9,11 +9,11 @@ import streamlit as st
 from pipeline.analyst_auth import LOCAL_ANALYST, mint_analyst, subjects
 
 
-def dashboard_subject(mode):
+def dashboard_subject(mode, *, controls=True):
     if mode == "local":
         return LOCAL_ANALYST
     if not st.user.is_logged_in:
-        if st.button("Sign in"):
+        if controls and st.button("Sign in"):
             st.login()
         return None
     identity = st.user.to_dict()
@@ -22,51 +22,34 @@ def dashboard_subject(mode):
     expires = identity.get("exp")
     authenticated = (issuer and identity.get("iss") == issuer and isinstance(expires, (int, float))
                      and expires > time() and isinstance(subject, str) and bool(subject))
-    if not authenticated:
+    if controls and not authenticated:
         st.info("Sign out and sign in again to renew your session.")
-    if st.button("Sign out"):
+    if controls and st.button("Sign out"):
         st.logout()
     return subject if authenticated else None
 
 
-def analyst_panel(base_url, current, alerts, subject):
+def analyst_client(base_url, subject):
     secret = os.environ.get("MOAT_ANALYST_TOKEN")
     if not secret:
         return
 
-    with st.expander("Analyst decisions"):
-        def call(method, path, **kwargs):
-            headers = {"X-Moat-Analyst-Assertion": mint_analyst(secret.encode(), subject)}
-            response = requests.request(method, base_url + path, headers=headers, timeout=(2, 5), **kwargs)
-            if not response.ok:
-                detail = response.json().get("detail")
-                raise ValueError(detail if isinstance(detail, str) else "The analyst request could not be completed.")
-            return response.json()
+    def call(method, path, **kwargs):
+        headers = {"X-Moat-Analyst-Assertion": mint_analyst(secret.encode(), subject)}
+        response = requests.request(method, base_url + path, headers=headers, timeout=(2, 5), **kwargs)
+        if not response.ok:
+            detail = response.json().get("detail")
+            raise ValueError(detail if isinstance(detail, str) else "The analyst request could not be completed.")
+        return response.json()
 
-        try:
-            if current:
-                if alerts:
-                    review_alert(call, subject, current, alerts)
-                blocks = call("GET", "/v1/simulated-blocks", params={"run_id": current["run_id"]})
-                if blocks:
-                    st.caption("Simulated blocklist")
-                    st.dataframe(blocks, hide_index=True, column_order=("host_id", "actor", "created_at"))
-                events = call("GET", "/v1/audit", params={"run_id": current["run_id"]})
-                if events:
-                    st.caption("Analyst activity")
-                    st.dataframe(events, hide_index=True, column_order=("event", "actor", "created_at"))
-            adaptation_panel(call, subject)
-        except (ValueError, requests.RequestException) as exc:
-            st.warning(str(exc) if type(exc) is ValueError else "The analyst store is unavailable. Retry the same action to confirm it.")
+    return call
 
 
-def review_alert(call, subject, current, alerts):
-    by_id = {alert["alert_id"]: alert for alert in alerts}
-    alert_id = st.selectbox("Alert to review", by_id, format_func=lambda key: f"{by_id[key]['host_id']} · {key[-8:]}",
-                            key=f"review:{subject}:{current['run_id']}")
-    alert = by_id[alert_id]
-    identity = f"{subject}:{alert_id}"
+def review_alert(call, subject, current, alert):
+    alert_id = alert["alert_id"]
+    identity = f"{subject}:{current['run_id']}:{alert_id}"
     preview_key = f"block-preview:{identity}"
+    st.subheader("Simulated response", anchor=False)
     if st.button("Preview simulated block", key=f"preview:{identity}"):
         st.session_state[preview_key] = call("POST", "/v1/proposals", json={
             "kind": "block_host", "run_id": current["run_id"], "alert_id": alert_id,
@@ -75,6 +58,7 @@ def review_alert(call, subject, current, alerts):
         plan = call("GET", f"/v1/proposals/{proposal_id}")
         decision_form(call, subject, plan)
 
+    st.subheader("Review verdict", anchor=False)
     with st.form(f"verdict:{identity}"):
         st.caption(f"Reviewed detector {alert['model_version']}")
         label = st.selectbox("Analyst verdict", ["confirmed", "false_alarm", "uncertain"], index=None,
@@ -98,7 +82,8 @@ def review_alert(call, subject, current, alerts):
 
 
 def adaptation_panel(call, subject):
-    st.subheader("Detector adaptation")
+    st.subheader("Detector adaptation", anchor=False)
+    st.button("Refresh candidates", icon=":material/refresh:")
     active = call("GET", "/v1/proposals")
     jobs = call("GET", "/v1/adaptation/jobs")
     job_status = {job["job_id"]: job["status"] for job in jobs}
@@ -107,7 +92,10 @@ def adaptation_panel(call, subject):
             "Candidate": item["version"] or item["job_id"], "Status": item["status"].capitalize(),
             "Evaluation": (item["result"] or {}).get("reason") or (item["result"] or {}).get("method", ""),
         } for item in jobs], hide_index=True)
+    else:
+        st.caption("No candidate evaluations yet.")
     selected = set()
+    pending = 0
     for plan in active:
         scope = plan["args"]
         key = plan["kind"], tuple(item["verdict_id"] for item in scope.get("feedback", [])), scope.get("job_id")
@@ -117,10 +105,43 @@ def adaptation_panel(call, subject):
             continue
         selected.add(key)
         if plan["decision"] is None:
+            pending += 1
             if plan["kind"] == "promote" and expired(plan) and st.button("Refresh promotion preview", key=plan["proposal_id"]):
                 call("POST", "/v1/proposals", json={"kind": "promote", "job_id": scope["job_id"]})
                 st.rerun()
             decision_form(call, subject, plan)
+    if pending == 0:
+        st.info("No proposals are awaiting review.")
+
+
+def audit_panel(call, current):
+    st.subheader("Replay audit", anchor=False)
+    if current is None:
+        st.info("Start a replay to view its blocklist and audit history.")
+        return
+    run_id = current["run_id"]
+    st.caption(f"Replay {run_id}")
+    blocks = call("GET", "/v1/simulated-blocks", params={"run_id": run_id})
+    events = call("GET", "/v1/audit", params={"run_id": run_id})
+    block_panel, history_panel = st.columns([2, 3], gap="large")
+    with block_panel, st.container(border=True):
+        st.subheader("Simulated blocklist", anchor=False)
+        if blocks:
+            st.dataframe(blocks, hide_index=True, column_order=("host_id", "actor", "created_at"),
+                         column_config={"host_id": "Host", "actor": "Analyst", "created_at": "Recorded at"})
+        else:
+            st.info("No hosts marked in this replay.")
+    with history_panel, st.container(border=True):
+        st.subheader("Recorded decisions", anchor=False)
+        if events:
+            st.dataframe([{
+                "Event": row["event"].replace("_", " ").capitalize(), "Actor": row["actor"],
+                "Target": row["details"].get("host_id") or row["details"].get("alert_id")
+                or row["details"].get("candidate_version") or "",
+                "Recorded at": row["created_at"],
+            } for row in events], hide_index=True)
+        else:
+            st.info("No analyst activity in this replay.")
 
 
 def expired(plan):

@@ -81,6 +81,7 @@ flowchart LR
 | --- | --- |
 | List and inspect alerts | `GET /v1/alerts`, `GET /v1/alerts/{alert_id}`. Dashboard reads and Synapse tools. |
 | Host and flow context | `GET /v1/hosts/{host_id}/history`, `GET /v1/flows/{flow_id}`. Dashboard reads and Synapse tools. Host history uses bounded pages and replay-time windows. |
+| Traffic timeline | `GET /v1/replays/{run_id}/timeline`. Dashboard read for bucketed flow and alert counts through the replay cutoff, with an optional host filter. |
 | Model status | `GET /v1/model/status`. Dashboard reads and Synapse tool. |
 | Replay and audit | `POST /v1/replays`, `POST /v1/replays/{id}/commands`, `GET /v1/audit`. Dashboard only. |
 | Response and adaptation | `POST /v1/proposals`, `GET /v1/proposals/{id}`, `PUT /v1/proposals/{id}/decision`, `PUT /v1/alerts/{id}/verdict`. Dashboard only. Approved, typed proposals drive simulated blocking, training, or model promotion. |
@@ -110,7 +111,7 @@ Use Pydantic schemas at external boundaries. Replay records carry `replay_run_id
 | --- | --- |
 | Replay controls and alert queue | Streamlit `st.selectbox`, `st.button`, and `st.dataframe` with single-row selection and column configuration. Store the selected alert by stable ID when the queue updates. [Streamlit dataframe](https://docs.streamlit.io/develop/api-reference/data/st.dataframe) |
 | Traffic timeline | `st.altair_chart` for flow counts or bytes per replay-time bin with hover labels and a tabular view. [Streamlit charts](https://docs.streamlit.io/develop/concepts/design/charts) |
-| Investigation | `st.status`, `st.expander`, `st.dataframe`, and `st.write_stream` for progress, evidence, and a validated summary. [Streamlit status](https://docs.streamlit.io/develop/api-reference/status/st.status) |
+| Investigation | `st.status`, `st.expander`, and `st.dataframe` for progress and evidence. Show the validated summary using `st.chat_message`. [Streamlit status](https://docs.streamlit.io/develop/api-reference/status/st.status) |
 | Approval and verdict | `st.container` and `st.form` with action details, reason input and explicit submit choices. Render the recorded API decision after every rerun. [Streamlit forms](https://docs.streamlit.io/develop/api-reference/execution-flow/st.form) |
 | Follow-up chat | `st.chat_input` and `st.chat_message`, keyed to the authenticated session, replay run and selected alert. [Streamlit chat](https://docs.streamlit.io/develop/api-reference/chat) |
 

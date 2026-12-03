@@ -14,7 +14,7 @@ from api.adaptation_worker import run_adaptation
 from api.analyst import router as analyst_routes
 from api.contracts import (
     Alert, AlertID, AlertPage, FlowEvidence, FlowID, FlowPage, HostID,
-    ModelStatus, ReplayCommand, ReplayRequest, ReplayRun, RunID, Severity,
+    ModelStatus, ReplayCommand, ReplayRequest, ReplayRun, RunID, Severity, TrafficBucket,
 )
 from api.detectors import DetectorRegistry
 from api.investigations import SCOPE_HEADER, authorize_scoped_read, router as investigation_routes
@@ -271,6 +271,33 @@ def current_replay() -> ReplayRun | None:
 def get_replay(run_id: RunID) -> ReplayRun:
     with connect() as db:
         return ReplayRun.model_validate(selected_run(db, run_id))
+
+
+@app.get("/v1/replays/{run_id}/timeline", dependencies=READ)
+def traffic_timeline(run_id: RunID, through: AwareDatetime, host_id: HostID | None = None) -> list[TrafficBucket]:
+    with connect() as db:
+        selected_run(db, run_id)
+        return db.execute(
+            """
+            WITH visible AS (
+                SELECT f.event_time, a.alert_id
+                FROM replay_flows f LEFT JOIN replay_alerts a USING (run_id, flow_id)
+                WHERE f.run_id = %(run)s AND f.event_time <= %(through)s
+                  AND (%(host)s::text IS NULL OR %(host)s IN (f.source_host_id, f.destination_host_id))
+            ), extent AS (
+                SELECT min(event_time) AS origin,
+                       make_interval(mins => greatest(1, ceil(
+                           extract(epoch FROM max(event_time) - min(event_time)) / (31 * 60)
+                       )::integer)) AS stride
+                FROM visible
+            )
+            SELECT date_bin(stride, event_time, origin) AS start_at,
+                   date_bin(stride, event_time, origin) + stride AS end_at,
+                   count(*) AS flows, count(alert_id) AS alerts
+            FROM visible CROSS JOIN extent
+            GROUP BY 1, 2 ORDER BY 1
+            """, {"run": run_id, "through": through, "host": host_id},
+        ).fetchall()
 
 
 @app.post("/v1/replays", dependencies=CONTROL)

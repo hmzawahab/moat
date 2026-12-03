@@ -19,6 +19,8 @@ def reference_index():
 def show_result(result: Investigation):
     if result.reason:
         st.info(result.reason)
+    if result.provider_model and result.status == "complete":
+        st.caption(f"Assessment model · {result.provider_model}")
     if result.question:
         st.text(result.question)
     st.text(f"{result.assessment.verdict.replace('_', ' ').title()} · {result.assessment.severity.title()} severity")

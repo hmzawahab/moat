@@ -1030,6 +1030,7 @@ api = [
 ]
 app = [
     { name = "chromadb" },
+    { name = "httpx" },
     { name = "langchain-anthropic" },
     { name = "langchain-mcp-adapters" },
     { name = "mcp" },
@@ -1057,6 +1058,7 @@ api = [
 ]
 app = [
     { name = "chromadb", specifier = ">=1,<2" },
+    { name = "httpx", specifier = ">=0.28,<1" },
     { name = "langchain-anthropic", specifier = ">=1.1,<2" },
     { name = "langchain-mcp-adapters", specifier = ">=0.2,<1" },
     { name = "mcp", specifier = ">=1.12,<2" },

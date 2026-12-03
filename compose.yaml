@@ -50,6 +50,8 @@ services:
       MOAT_INVESTIGATION_TOKEN: ${MOAT_INVESTIGATION_TOKEN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       MOAT_ANTHROPIC_MODEL: ${MOAT_ANTHROPIC_MODEL:-claude-haiku-5-5}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      MOAT_NVIDIA_MODEL: ${MOAT_NVIDIA_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}
     ports:
       - "127.0.0.1:${MOAT_UI_PORT:-8501}:8501"
     depends_on:

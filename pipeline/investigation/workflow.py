@@ -28,14 +28,14 @@ def bound_assessment(assessment: Assessment, flows: set[str], sources: set[str])
     cited_sources = set(assessment.source_ids)
     techniques = {item.technique_id for item in assessment.hypotheses}
     if not cited_flows <= flows or not cited_sources <= sources:
-        raise EvidenceUnavailable("Claude cited evidence outside this investigation")
+        raise EvidenceUnavailable("The model cited evidence outside this investigation")
     if assessment.verdict != "inconclusive" and not cited_flows:
-        raise EvidenceUnavailable("Claude returned a verdict without a flow reference")
+        raise EvidenceUnavailable("The model returned a verdict without a flow reference")
     for item in assessment.hypotheses:
         if item.technique_id not in cited_sources or not set(item.flow_ids) <= cited_flows:
             raise EvidenceUnavailable("A technique hypothesis is missing supporting citations")
     if set(TECHNIQUE_ID.findall(assessment.summary)) - techniques:
-        raise EvidenceUnavailable("Claude mentioned a technique without a supported hypothesis")
+        raise EvidenceUnavailable("The model mentioned a technique without a supported hypothesis")
     if assessment.disposition == "consider_simulated_block" and (
         assessment.verdict != "confirmed" or not assessment.hypotheses
     ):
@@ -146,7 +146,7 @@ async def investigate(grant, base_url, index, provider, *, question=None, notify
                 raise
             record("reference_search", "ok", f"{len(sources)} local references returned")
             if provider is None:
-                raise ProviderUnavailable("Claude credentials are unavailable. Evidence review is available.")
+                raise ProviderUnavailable("No assessment provider is configured. Evidence review is available.")
             assessment = await provider.assess({
                 "question": question or "Investigate the selected anomaly.",
                 "alert": alert.model_dump(mode="json"), "model": model.model_dump(mode="json"),

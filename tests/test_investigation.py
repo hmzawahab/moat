@@ -6,13 +6,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from uuid import uuid4
 
+import httpx
 import pytest
 from fastapi import HTTPException
 from langchain_core.tools import ToolException
 
 from api import investigations
+from pipeline.investigation import provider as assessment_providers
 from pipeline.investigation.contracts import Assessment, CaseScope, ScopeGrant
-from pipeline.investigation.provider import ClaudeAssessment
+from pipeline.investigation.provider import ClaudeAssessment, NvidiaAssessment, ProviderUnavailable
 from pipeline.investigation.references import ReferenceIndex
 from pipeline.investigation.workflow import investigate
 
@@ -181,3 +183,40 @@ def test_claude_client_parses_structured_output_from_fixture_server(grant, monke
     assert route == "/v1/messages"
     assert sent["output_config"]["format"]["type"] == "json_schema"
     assert not sent.get("tools")
+
+
+@pytest.mark.parametrize("case", ["valid", "bad_schema", "truncated", "unauthorized"])
+def test_nvidia_assessment_validates_responses(grant, monkeypatch, case):
+    expected = assessment(grant.scope.flow_id)
+
+    def respond(request):
+        assert str(request.url) == assessment_providers.NIM_ENDPOINT
+        assert request.headers["Authorization"] == "Bearer synthetic-test-key"
+        payload = json.loads(request.content)
+        assert payload["response_format"]["type"] == "json_schema"
+        assert payload["response_format"]["json_schema"]["schema"] == Assessment.model_json_schema()
+        assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+        assert "tools" not in payload
+        if case == "unauthorized":
+            return httpx.Response(401)
+        content = "{}" if case == "bad_schema" else expected.model_dump_json()
+        return httpx.Response(200, json={"choices": [{
+            "finish_reason": "length" if case == "truncated" else "stop",
+            "message": {"content": content},
+        }]})
+
+    def mock_client(**options):
+        return httpx.AsyncClient(transport=httpx.MockTransport(respond), **options)
+
+    monkeypatch.setattr(assessment_providers, "AsyncClient", mock_client)
+    monkeypatch.setenv("NVIDIA_API_KEY", "synthetic-test-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "alternative-test-key")
+    monkeypatch.delenv("MOAT_NVIDIA_MODEL", raising=False)
+    provider = assessment_providers.configured_provider()
+    assert isinstance(provider, NvidiaAssessment)
+    assert provider.name == assessment_providers.NIM_MODEL
+    if case == "valid":
+        assert asyncio.run(provider.assess({"question": "Review a synthetic fixture"})) == expected
+    else:
+        with pytest.raises(ProviderUnavailable):
+            asyncio.run(provider.assess({"question": "Review a synthetic fixture"}))

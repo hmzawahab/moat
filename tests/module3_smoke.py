@@ -101,7 +101,7 @@ class FixtureProvider:
 async def main(live):
     provider = configured_provider() if live else FixtureProvider()
     if provider is None:
-        raise SystemExit("Claude smoke requires a configured ANTHROPIC_API_KEY")
+        raise SystemExit("Live assessment smoke requires NVIDIA_API_KEY or ANTHROPIC_API_KEY")
     selection = fixture_alert()
     grant = grant_for(selection)
     check_authorization(grant, selection)
@@ -128,7 +128,8 @@ async def main(live):
     assert len(history.json()) == (1 if live else 2)
     other = get("/v1/investigations", DASHBOARD, session_id=str(uuid4()), **params)
     assert other.status_code == 200 and other.json() == []
-    print(f"PASS: {'Live Claude' if live else 'Fixture provider'}, five scoped tools, Chroma, citations, and case storage", flush=True)
+    label = f"Live assessment with {provider.name}" if live else "Fixture provider"
+    print(f"PASS: {label}, five scoped tools, Chroma, citations, and case storage", flush=True)
 
 
 if __name__ == "__main__":

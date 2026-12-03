@@ -70,9 +70,9 @@ The build includes the synthetic fixture. The benchmark override mounts the loca
 
 Start a replay, pick an alert, and select **Investigate alert**. Moat shows the tool activity, the archived flow evidence, and local references. A follow-up about this week uses the seven days ending at the case’s replay timestamp. [Investigation behavior and runbooks](docs/moat-investigation.md)
 
-Set `ANTHROPIC_API_KEY` in the ignored `.env` to enable Claude assessments. The default model is `claude-haiku-5-5`. Set `MOAT_ANTHROPIC_MODEL` to choose another supported Claude model. Redeploy the app container to load the environment. If the provider is unavailable, the investigation reports an inconclusive result with whatever evidence it collected.
+Set `NVIDIA_API_KEY` in the ignored `.env` to enable NVIDIA NIM assessments. Moat defaults to `nvidia/nemotron-3.5-lightning-30b-a3b`. With a Claude-only configuration, set `ANTHROPIC_API_KEY` to use `claude-haiku-5-5`. Use `docker compose up -d moat-app` to recreate the app with the updated environment. If the provider is unavailable, the investigation reports an inconclusive result with the evidence it collected. [NVIDIA NIM endpoint](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/apireference)
 
-Run the default smoke against the synthetic replay. Use `--live` for one live Claude call on that same synthetic fixture once the key is configured.
+Run the default smoke against the synthetic replay. Use `--live` for one request to the configured model provider on the same synthetic fixture.
 
 ```sh
 docker compose exec -T moat-app python - < tests/module3_smoke.py

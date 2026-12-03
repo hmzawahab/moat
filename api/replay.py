@@ -81,7 +81,7 @@ def step(db, detector: Detector, batch_size: int) -> None:
     if current is None or current["status"] not in ACTIVE:
         return
     run_id = current["run_id"]
-    if (current["revision"], current["model_version"]) != (detector.revision, detector.version):
+    if current["revision"] != detector.revision:
         db.execute("UPDATE replay_runs SET status = 'interrupted' WHERE run_id = %s", (run_id,))
         return
     if current["status"] == "paused":
@@ -93,12 +93,12 @@ def step(db, detector: Detector, batch_size: int) -> None:
         cursor.executemany(
             """
             INSERT INTO replay_flows
-                (run_id, flow_id, sequence, event_time, source_host_id, destination_host_id, features)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+                (run_id, flow_id, sequence, event_time, source_host_id, destination_host_id, features, model_version)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """,
             [(
                 run_id, flow.flow_id, sequence, flow.event_time, flow.source_host_id,
-                flow.destination_host_id, Jsonb(dict(zip(FEATURE_NAMES, flow.features, strict=True))),
+                flow.destination_host_id, Jsonb(dict(zip(FEATURE_NAMES, flow.features, strict=True))), detector.version,
             ) for sequence, flow in enumerate(flows, start=start)],
         )
         alerts = [(
@@ -114,15 +114,17 @@ def step(db, detector: Detector, batch_size: int) -> None:
             )
     position = start + len(flows)
     db.execute(
-        "UPDATE replay_runs SET processed = %s, observed_at = %s, status = %s WHERE run_id = %s",
-        (position, flows[-1].event_time, "completed" if position == current["total_flows"] else "running", run_id),
+        "UPDATE replay_runs SET processed = %s, observed_at = %s, status = %s, model_version = %s WHERE run_id = %s",
+        (position, flows[-1].event_time, "completed" if position == current["total_flows"] else "running",
+         detector.version, run_id),
     )
 
 
-def run_worker(connect, detector: Detector, stop: Event, interval: float, batch_size: int) -> None:
+def run_worker(connect, registry, stop: Event, interval: float, batch_size: int) -> None:
     while not stop.wait(interval):
         try:
             with connect() as db:
+                detector = registry.load(db, registry.head(db, lock=" FOR SHARE"))
                 step(db, detector, batch_size)
         except psycopg.Error:
             logger.warning("Replay tick failed. The next tick will retry its transaction.")

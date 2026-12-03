@@ -4,6 +4,8 @@ from uuid import uuid4
 import requests
 import streamlit as st
 
+from pipeline.analyst_auth import subjects
+from ui.analyst import analyst_panel, dashboard_subject
 from ui.investigation import investigation_panel
 
 st.set_page_config(page_title="Moat")
@@ -13,6 +15,7 @@ base_url = os.environ["ENDPOINT_BASE_URL"]
 read_headers = {"X-Moat-Read-Token": os.environ["MOAT_READ_TOKEN"]}
 replay_token = os.environ.get("MOAT_REPLAY_TOKEN")
 investigation_token = os.environ.get("MOAT_INVESTIGATION_TOKEN")
+auth_mode = os.environ.get("MOAT_AUTH_MODE", "local")
 
 
 def read(path):
@@ -35,6 +38,10 @@ def control(action, run_id=None):
 
 @st.fragment(run_every="1s")
 def replay_panel():
+    subject = dashboard_subject(auth_mode)
+    if subject is None:
+        return
+    is_analyst = subject in subjects(auth_mode)
     try:
         model = read("/v1/model/status")
         current = read("/v1/replays/current")
@@ -51,7 +58,7 @@ def replay_panel():
         if current["observed_at"]:
             st.caption(f"Replay time {current['observed_at']}")
 
-    if replay_token:
+    if replay_token and is_analyst:
         try:
             if current is None and st.button("Start replay", type="primary"):
                 control("start")
@@ -91,6 +98,8 @@ def replay_panel():
         st.info("No alerts in this replay so far.")
 
     investigation_panel(base_url, investigation_token, current, items)
+    if is_analyst:
+        analyst_panel(base_url, current, items, subject)
 
 
 replay_panel()

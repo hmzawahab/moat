@@ -2,7 +2,7 @@
 
 Moat is the FYP-45 network intrusion detection and triage demo. See the [architecture, requirements, and module checkpoints](docs/superpowers/specs/2026-12-03-moat-design.md).
 
-Moat runs a deterministic replay through a Random Forest detector. FastAPI stores replay progress and alerts in PostgreSQL. The Streamlit screen shows the queue, replay controls, and a read-only investigation panel.
+Moat replays archived flows through a Random Forest detector. FastAPI stores replay progress, alerts, and analyst decisions in PostgreSQL. Streamlit provides the replay controls, investigation panel, simulated block approvals, and detector adaptation.
 
 ## Run locally
 
@@ -15,14 +15,15 @@ from secrets import token_hex
 
 with os.fdopen(os.open('.env', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as config:
     config.write(f'MOAT_DB_PASSWORD={token_hex(24)}\nMOAT_READ_TOKEN={token_hex(32)}\n'
-                 f'MOAT_REPLAY_TOKEN={token_hex(32)}\nMOAT_INVESTIGATION_TOKEN={token_hex(32)}\n')
+                 f'MOAT_REPLAY_TOKEN={token_hex(32)}\nMOAT_INVESTIGATION_TOKEN={token_hex(32)}\n'
+                 f'MOAT_ANALYST_TOKEN={token_hex(32)}\n')
 PY
 docker compose up --build --wait
 ```
 
 Open `http://127.0.0.1:8501` and choose **Start replay**. The default image includes a synthetic flow fixture. The API and database are reachable within the Compose network. Set `MOAT_UI_PORT` in `.env` if port 8501 is in use.
 
-For an existing `.env`, add distinct `MOAT_REPLAY_TOKEN` and `MOAT_INVESTIGATION_TOKEN` values if missing. The replay controls and investigation panel use their respective credentials.
+For an existing `.env`, add distinct `MOAT_REPLAY_TOKEN`, `MOAT_INVESTIGATION_TOKEN`, and `MOAT_ANALYST_TOKEN` values if missing. Each capability uses its own credential.
 
 ```sh
 docker compose down
@@ -78,3 +79,7 @@ Run the default smoke against the synthetic replay. Use `--live` for one request
 docker compose exec -T moat-app python - < tests/module3_smoke.py
 docker compose exec -T moat-app python - --live < tests/module3_smoke.py
 ```
+
+## Review alerts and candidates
+
+Open **Analyst decisions** to select an alert, preview a simulated block, or record a verdict. The detector worker groups eligible verdicts into training proposals. Candidates that pass validation appear with their metrics and a separate promotion approval. [Decision workflow, authentication, and verification](docs/moat-decisions.md)

@@ -49,6 +49,13 @@ def calibrate(labels, scores):
     return threshold, result
 
 
+def make_forest():
+    return make_pipeline(FunctionTransformer(np.log1p), RandomForestClassifier(
+        random_state=SEED, n_estimators=64, max_depth=14, min_samples_leaf=2,
+        class_weight="balanced_subsample", n_jobs=1,
+    ))
+
+
 def train_and_export(splits, provenance, dataset: str, output: Path) -> dict:
     if output.exists():
         raise FileExistsError(f"Choose a new output directory: {output}")
@@ -65,10 +72,7 @@ def train_and_export(splits, provenance, dataset: str, output: Path) -> dict:
 
     train_x, train_y = arrays(splits["train"])
     validation_x, validation_y = arrays(splits["validation"])
-    forest = make_pipeline(FunctionTransformer(np.log1p), RandomForestClassifier(
-        random_state=SEED, n_estimators=64, max_depth=14, min_samples_leaf=2,
-        class_weight="balanced_subsample", n_jobs=1,
-    ))
+    forest = make_forest()
     comparison = make_pipeline(FunctionTransformer(np.log1p), IsolationForest(
         random_state=SEED, n_estimators=64, max_samples=min(256, int(np.count_nonzero(~train_y))), n_jobs=2,
     ))
@@ -123,6 +127,10 @@ def train_and_export(splits, provenance, dataset: str, output: Path) -> dict:
         demo.sort(key=lambda flow: (flow.event_time, flow.flow_id))
         replay = bundle / "replay.jsonl"
         replay.write_text("".join(json.dumps(flow.as_record(), sort_keys=True) + "\n" for flow in demo))
+        adaptation = bundle / "adaptation.npz"
+        np.savez_compressed(adaptation, train_x=train_x, train_y=train_y,
+                            validation_x=validation_x, validation_y=validation_y,
+                            feedback_ids=[flow.flow_id for flow in demo])
 
         artifact = bundle / "detector.joblib"
         joblib.dump(forest, artifact, compress=3)
@@ -132,6 +140,7 @@ def train_and_export(splits, provenance, dataset: str, output: Path) -> dict:
             "dataset": dataset, "features": FEATURE_NAMES, "threshold": threshold,
             "model_version": f"rf-{model_sha[:16]}", "model_sha256": model_sha,
             "replay_sha256": sha256(replay), "split_sha256": sha256(membership),
+            "adaptation_sha256": sha256(adaptation),
             "split_class_counts": split_counts, "provenance": provenance, "metrics": report,
         }
         (bundle / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")

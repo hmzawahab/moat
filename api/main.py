@@ -10,13 +10,18 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.security import APIKeyHeader
 from pydantic import AwareDatetime
 
+from api.adaptation_worker import run_adaptation
+from api.analyst import router as analyst_routes
 from api.contracts import (
     Alert, AlertID, AlertPage, FlowEvidence, FlowID, FlowPage, HostID,
     ModelStatus, ReplayCommand, ReplayRequest, ReplayRun, RunID, Severity,
 )
+from api.detectors import DetectorRegistry
 from api.investigations import SCOPE_HEADER, authorize_scoped_read, router as investigation_routes
 from api.replay import ReplayError, apply_command, read_run, run_worker
 from api.store import connect
+from pipeline.adaptation import AdaptationCorpus
+from pipeline.analyst_auth import subjects
 from pipeline.detector import Detector
 
 Limit = Annotated[int, Query(ge=1, le=50)]
@@ -36,33 +41,57 @@ async def lifespan(app: FastAPI):
     investigation_token = os.environ.get("MOAT_INVESTIGATION_TOKEN", "")
     if investigation_token and (len(investigation_token) < 32 or investigation_token in (replay_token, read_token)):
         raise RuntimeError("MOAT_INVESTIGATION_TOKEN must be a separate credential of at least 32 characters")
+    analyst_secret = os.environ.get("MOAT_ANALYST_TOKEN", "")
+    if analyst_secret and (len(analyst_secret) < 32 or analyst_secret in (read_token, replay_token, investigation_token)):
+        raise RuntimeError("MOAT_ANALYST_TOKEN must be a separate credential of at least 32 characters")
+    mode = os.environ.get("MOAT_AUTH_MODE", "local")
+    app.state.analyst_subjects = subjects(mode)
+    if analyst_secret and not app.state.analyst_subjects:
+        raise RuntimeError("Configure the authorized OIDC analyst subjects")
 
     app.state.read_token = read_token.encode()
     app.state.replay_token = replay_token.encode()
     app.state.investigation_token = investigation_token.encode()
-    app.state.detector = Detector.load(Path(os.environ.get("MOAT_BUNDLE_DIR", "/app/demo-bundle")))
+    app.state.analyst_secret = analyst_secret.encode()
+    bundle = Path(os.environ.get("MOAT_BUNDLE_DIR", "/app/demo-bundle"))
+    detector = Detector.load(bundle)
+    registry = app.state.registry = DetectorRegistry(detector)
+    corpus = app.state.corpus = AdaptationCorpus.load(bundle)
+    if corpus and not corpus.feedback_ids.issubset(flow.flow_id for flow in detector.flows):
+        raise RuntimeError("Adaptation feedback does not match the replay bundle")
     interval = float(os.environ.get("MOAT_REPLAY_INTERVAL", "1"))
     batch_size = int(os.environ.get("MOAT_REPLAY_BATCH_SIZE", "8"))
     if not 0.05 <= interval <= 10 or not 1 <= batch_size <= 50:
         raise RuntimeError("Invalid replay interval or batch size")
+    adapt_interval = float(os.environ.get("MOAT_ADAPT_INTERVAL", "10"))
+    min_per_class = app.state.min_per_class = int(os.environ.get("MOAT_ADAPT_MIN_PER_CLASS", "2"))
+    if not 0.1 <= adapt_interval <= 300 or not 1 <= min_per_class <= 32:
+        raise RuntimeError("Invalid adaptation interval or class minimum")
 
     with connect() as db:
         db.execute(Path(__file__).with_name("fixture.sql").read_text())
         db.execute(Path(__file__).with_name("replay.sql").read_text())
         db.execute(Path(__file__).with_name("investigations.sql").read_text())
+        db.execute(Path(__file__).with_name("decisions.sql").read_text())
+        registry.initialize(db)
     stop = Event()
-    worker = Thread(target=run_worker, args=(connect, app.state.detector, stop, interval, batch_size), daemon=True)
-    app.state.worker = worker
-    worker.start()
+    app.state.workers = [Thread(target=run_worker, args=(connect, registry, stop, interval, batch_size), daemon=True)]
+    if analyst_secret:
+        app.state.workers.append(Thread(target=run_adaptation,
+                                       args=(connect, registry, corpus, stop, adapt_interval, min_per_class), daemon=True))
+    for worker in app.state.workers:
+        worker.start()
     try:
         yield
     finally:
         stop.set()
-        worker.join(timeout=8)
+        for worker in app.state.workers:
+            worker.join(timeout=8)
 
 
-app = FastAPI(title="Moat Detector API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Moat Detector API", version="0.4.0", lifespan=lifespan)
 app.include_router(investigation_routes)
+app.include_router(analyst_routes)
 
 
 def require_read(request: Request, token: Annotated[str | None, Depends(read_header)]) -> None:
@@ -100,8 +129,8 @@ def health():
 
 @app.get("/readyz")
 def ready(request: Request):
-    if not request.app.state.worker.is_alive():
-        raise HTTPException(status_code=503, detail="Replay worker unavailable")
+    if not all(worker.is_alive() for worker in request.app.state.workers):
+        raise HTTPException(status_code=503, detail="A background worker is unavailable")
     try:
         with connect() as db:
             db.execute("SELECT run_id FROM replay_runs LIMIT 1")
@@ -217,14 +246,18 @@ def get_flow(flow_id: FlowID, run_id: RunID | None = None, through: AwareDatetim
 
 @app.get("/v1/model/status", dependencies=READ)
 def model_status(request: Request, run_id: RunID | None = None) -> ModelStatus:
-    detector = request.app.state.detector
-    if run_id is not None:
-        with connect() as db:
+    registry = request.app.state.registry
+    scope = getattr(request.state, "investigation_scope", None)
+    with connect() as db:
+        if run_id is not None:
             run = selected_run(db, run_id)
-        return ModelStatus(dataset=run["dataset"], model_version=run["model_version"], revision=run["revision"],
-                           threshold=detector.threshold if run["model_version"] == detector.version else None)
-    return ModelStatus(dataset=detector.dataset, model_version=detector.version,
-                       revision=detector.revision, threshold=detector.threshold)
+            dataset, revision = run["dataset"], run["revision"]
+            version = scope.model_version if scope else run["model_version"]
+        else:
+            dataset, revision, version = registry.baseline.dataset, registry.revision, registry.head(db)
+        record = registry.version_record(db, version, revision)
+        return ModelStatus(dataset=dataset, model_version=version, revision=revision,
+                           threshold=record["threshold"] if record else None)
 
 
 @app.get("/v1/replays/current", dependencies=READ)
@@ -253,7 +286,9 @@ def command_replay(run_id: RunID, body: ReplayCommand, request: Request) -> Repl
 def control_replay(body: ReplayRequest, request: Request, action: str, run_id: str | None) -> ReplayRun:
     try:
         with connect() as db:
-            row = apply_command(db, request.app.state.detector, body.request_id, action, run_id)
+            registry = request.app.state.registry
+            detector = registry.load(db, registry.head(db, lock=" FOR SHARE"))
+            row = apply_command(db, detector, body.request_id, action, run_id)
     except ReplayError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     return ReplayRun.model_validate(row)

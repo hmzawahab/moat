@@ -2,6 +2,8 @@
 
 Moat is the FYP-45 network intrusion detection and triage demo. See the [architecture, requirements, and module checkpoints](docs/superpowers/specs/2026-12-03-moat-design.md).
 
+The [Next.js dashboard](web/README.md) uses shadcn/ui for the analyst workspace and supports light, dark, and system themes. The Compose instructions below run the Streamlit demo.
+
 Moat replays archived flows through a Random Forest detector. FastAPI stores replay progress, alerts, and analyst decisions in PostgreSQL. Streamlit provides the replay controls, investigation panel, simulated block approvals, and detector adaptation.
 
 ## Run locally

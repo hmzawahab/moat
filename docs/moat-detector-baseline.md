@@ -30,4 +30,6 @@ The captures have different scenarios and class prevalence. Thursday’s sample 
 
 The measured bundle uses scikit-learn `1.9.1`, seed `42`, and model `rf-47a0f9283b4790bc`. Its split membership SHA-256 is `c61e04a008b5b02acd038e32401527dec1abc94ef99da56a44c17440032e2ba9`. See the [reproduction command](../README.md#run-the-corrected-dataset-replay).
 
+During release preparation, we reconstructed the partitions from the pinned archive and matched the selected flow, group, and feature fingerprints against the frozen manifest. Scoring with the saved Random Forest and fixed threshold reproduced the validation and holdout results. The holdout confusion matrix contains 20,643 true positives, 298 false negatives, 294 false positives, and 18,765 true negatives.
+
 The benchmark demo replay uses 192 rows from the prespecified feedback partition, with 96 capped rows from each class. The baseline raised one alert on that sample. The replay sample serves the demo. The evaluation tables use the separate validation and holdout partitions above.

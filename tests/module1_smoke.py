@@ -61,5 +61,6 @@ if __name__ == "__main__":
     asyncio.run(main())
     app = AppTest.from_file(Path("ui/app.py").resolve(), default_timeout=30).run()
     assert not app.exception
-    assert app.dataframe[0].value["alert_id"].tolist() == ["alert-001", "alert-002", "alert-003"]
-    print("PASS: Streamlit rendered the fixture alert queue")
+    assert any(button.label == "Start replay" for button in app.button)
+    assert any("Start a replay to populate the alert queue" in notice.value for notice in app.info)
+    print("PASS: Streamlit rendered the pre-replay dashboard")

@@ -8,3 +8,4 @@
 .pytest_cache
 data_prep/downloads
 data_prep/artifacts
+web

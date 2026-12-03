@@ -2,6 +2,8 @@
 
 FYP-45 · 3 December 2026 · Proposed for review
 
+The first public demo will use Next.js with shadcn/ui, following the local Streamlit prototype. The migration keeps FastAPI and PostgreSQL for replay and decisions and adds a private Python HTTP entry point for the investigation workflow. [Next.js dashboard](../../../web/README.md)
+
 ## 1. Scope and success criteria
 
 Moat helps a small security team or student investigate suspicious network flows. The demo replays prerecorded, labelled flow records in timestamp order. An analyst opens an alert, reviews the agent’s evidence and recommendation, decides whether to apply a simulated response, and records a verdict. The detector uses reviewed verdicts to prepare candidate improvements for analyst approval.
@@ -132,6 +134,6 @@ After each module, send the user the deliverables, test commands and actual outc
 
 ### Deployment and release
 
-Use Docker Compose for local development. The proposed hosted setup is a Render Streamlit web service with sign-in required, a private FastAPI service, and durable Postgres in the same region. Keep API docs on the private service. Use GitHub Actions for tests and image builds, and configure Render to deploy `main` after required checks pass. Verify plan cost and access before provisioning. Render’s free web service lacks persistent disks, and free Render Postgres expires after 30 days. [Render service types](https://render.com/docs/service-types) · [Render free-tier limits](https://render.com/docs/free) · [Render deploys](https://render.com/docs/deploys)
+Use Docker Compose for the Streamlit prototype and the documented loopback setup for Next.js development. The public demo needs an authenticated Next.js service, private replay and investigation services, and durable PostgreSQL. Keep API docs on the private services. Use GitHub Actions for tests and image builds. Verify the hosting plan, cost, and access before provisioning. [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting) · [Render service types](https://render.com/docs/service-types)
 
 CI uses a small local fixture and a fake model provider by default. Run the live provider smoke and the held-out evaluation explicitly with the configured account and budget. Treat LangSmith tracing as a stretch goal with sanitized payloads. The release checklist includes dataset and reference attribution, a reproducible seed, startup and reset commands, deployed revision, and a recorded fallback demo for provider outages.

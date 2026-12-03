@@ -8,27 +8,21 @@ from typing import Annotated
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.security import APIKeyHeader
-from psycopg.rows import dict_row
 from pydantic import AwareDatetime
 
 from api.contracts import (
     Alert, AlertID, AlertPage, FlowEvidence, FlowID, FlowPage, HostID,
     ModelStatus, ReplayCommand, ReplayRequest, ReplayRun, RunID, Severity,
 )
+from api.investigations import SCOPE_HEADER, authorize_scoped_read, router as investigation_routes
 from api.replay import ReplayError, apply_command, read_run, run_worker
+from api.store import connect
 from pipeline.detector import Detector
 
 Limit = Annotated[int, Query(ge=1, le=50)]
 Offset = Annotated[int, Query(ge=0, le=5000)]
 read_header = APIKeyHeader(name="X-Moat-Read-Token", auto_error=False)
 replay_header = APIKeyHeader(name="X-Moat-Replay-Token", auto_error=False)
-
-
-def connect():
-    return psycopg.connect(
-        os.environ["DATABASE_URL"], client_encoding="UTF8", connect_timeout=3,
-        options="-c statement_timeout=5000", row_factory=dict_row,
-    )
 
 
 @asynccontextmanager
@@ -39,9 +33,13 @@ async def lifespan(app: FastAPI):
     replay_token = os.environ.get("MOAT_REPLAY_TOKEN", "")
     if replay_token and (len(replay_token) < 32 or replay_token == read_token):
         raise RuntimeError("MOAT_REPLAY_TOKEN must be a separate credential of at least 32 characters")
+    investigation_token = os.environ.get("MOAT_INVESTIGATION_TOKEN", "")
+    if investigation_token and (len(investigation_token) < 32 or investigation_token in (replay_token, read_token)):
+        raise RuntimeError("MOAT_INVESTIGATION_TOKEN must be a separate credential of at least 32 characters")
 
     app.state.read_token = read_token.encode()
     app.state.replay_token = replay_token.encode()
+    app.state.investigation_token = investigation_token.encode()
     app.state.detector = Detector.load(Path(os.environ.get("MOAT_BUNDLE_DIR", "/app/demo-bundle")))
     interval = float(os.environ.get("MOAT_REPLAY_INTERVAL", "1"))
     batch_size = int(os.environ.get("MOAT_REPLAY_BATCH_SIZE", "8"))
@@ -51,6 +49,7 @@ async def lifespan(app: FastAPI):
     with connect() as db:
         db.execute(Path(__file__).with_name("fixture.sql").read_text())
         db.execute(Path(__file__).with_name("replay.sql").read_text())
+        db.execute(Path(__file__).with_name("investigations.sql").read_text())
     stop = Event()
     worker = Thread(target=run_worker, args=(connect, app.state.detector, stop, interval, batch_size), daemon=True)
     app.state.worker = worker
@@ -62,10 +61,17 @@ async def lifespan(app: FastAPI):
         worker.join(timeout=8)
 
 
-app = FastAPI(title="Moat Detector API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Moat Detector API", version="0.3.0", lifespan=lifespan)
+app.include_router(investigation_routes)
 
 
 def require_read(request: Request, token: Annotated[str | None, Depends(read_header)]) -> None:
+    scopes = request.headers.getlist(SCOPE_HEADER)
+    if scopes:
+        if len(scopes) != 1 or token is not None:
+            raise HTTPException(status_code=401, detail="Use a single read credential")
+        request.state.investigation_scope = authorize_scoped_read(request, scopes[0])
+        return
     if token is None or not compare_digest(token.encode(), request.app.state.read_token):
         raise HTTPException(status_code=401, detail="A Moat read credential is required")
 
@@ -106,10 +112,11 @@ def ready(request: Request):
 
 @app.get("/v1/alerts", dependencies=READ, response_model_exclude_none=True)
 def list_alerts(
-    limit: Limit = 20, severity: Severity | None = None, run_id: RunID | None = None,
+    request: Request, limit: Limit = 20, severity: Severity | None = None, run_id: RunID | None = None,
     through: AwareDatetime | None = None, offset: Offset = 0,
 ) -> AlertPage:
     filters = {"limit": limit + 1, "offset": offset, "severity": severity, "through": through}
+    scope = getattr(request.state, "investigation_scope", None)
     with connect() as db:
         run = selected_run(db, run_id)
         if run is None:
@@ -130,12 +137,13 @@ def list_alerts(
                        1 AS flow_count, a.run_id, a.flow_id, a.score, a.model_version
                 FROM replay_alerts a JOIN replay_flows f USING (run_id, flow_id)
                 WHERE a.run_id = %(run)s
+                  AND (%(scope_alert)s::text IS NULL OR a.alert_id = %(scope_alert)s)
                   AND (%(severity)s::text IS NULL OR a.severity = %(severity)s)
                   AND (%(through)s::timestamptz IS NULL OR f.event_time <= %(through)s)
                 ORDER BY CASE a.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
                          f.event_time DESC, a.flow_id
                 LIMIT %(limit)s OFFSET %(offset)s
-                """, {**filters, "run": run["run_id"]},
+                """, {**filters, "run": run["run_id"], "scope_alert": scope.alert_id if scope else None},
             ).fetchall()
     return AlertPage(items=rows[:limit], next_offset=offset + limit if len(rows) > limit else None)
 
@@ -208,8 +216,13 @@ def get_flow(flow_id: FlowID, run_id: RunID | None = None, through: AwareDatetim
 
 
 @app.get("/v1/model/status", dependencies=READ)
-def model_status(request: Request) -> ModelStatus:
+def model_status(request: Request, run_id: RunID | None = None) -> ModelStatus:
     detector = request.app.state.detector
+    if run_id is not None:
+        with connect() as db:
+            run = selected_run(db, run_id)
+        return ModelStatus(dataset=run["dataset"], model_version=run["model_version"], revision=run["revision"],
+                           threshold=detector.threshold if run["model_version"] == detector.version else None)
     return ModelStatus(dataset=detector.dataset, model_version=detector.version,
                        revision=detector.revision, threshold=detector.threshold)
 

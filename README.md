@@ -2,28 +2,27 @@
 
 Moat is the FYP-45 network intrusion detection and triage demo. See the [architecture, requirements, and module checkpoints](docs/superpowers/specs/2026-12-03-moat-design.md).
 
-Module 2 runs a deterministic replay through a Random Forest detector. FastAPI stores replay progress and alerts in PostgreSQL. The Streamlit screen shows the queue and gives you start, pause, resume, and reset controls.
+Moat runs a deterministic replay through a Random Forest detector. FastAPI stores replay progress and alerts in PostgreSQL. The Streamlit screen shows the queue, replay controls, and a read-only investigation panel.
 
 ## Run locally
 
 Use Python 3.12 and Docker with the Compose plugin. Generate the local credentials once from the repo root. Keep the existing `.env` when reusing the project database.
 
 ```sh
-umask 077
 python3 - <<'PY'
-from pathlib import Path
+import os
 from secrets import token_hex
 
-with Path('.env').open('x') as config:
+with os.fdopen(os.open('.env', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as config:
     config.write(f'MOAT_DB_PASSWORD={token_hex(24)}\nMOAT_READ_TOKEN={token_hex(32)}\n'
-                 f'MOAT_REPLAY_TOKEN={token_hex(32)}\n')
+                 f'MOAT_REPLAY_TOKEN={token_hex(32)}\nMOAT_INVESTIGATION_TOKEN={token_hex(32)}\n')
 PY
 docker compose up --build --wait
 ```
 
 Open `http://127.0.0.1:8501` and choose **Start replay**. The default image includes a synthetic flow fixture. The API and database are reachable within the Compose network. Set `MOAT_UI_PORT` in `.env` if port 8501 is in use.
 
-For an existing Module 1 `.env`, add a distinct `MOAT_REPLAY_TOKEN` once to enable the controls. The page and MCP reads use the existing read credential.
+For an existing `.env`, add distinct `MOAT_REPLAY_TOKEN` and `MOAT_INVESTIGATION_TOKEN` values if missing. The replay controls and investigation panel use their respective credentials.
 
 ```sh
 docker compose down
@@ -41,7 +40,7 @@ uv run --all-groups --locked pytest -q
 sh pipeline/synapse/generate.sh --check
 ```
 
-The generator exposes `GET /v1/alerts` and `GET /v1/alerts/{alert_id}`. The reviewed [transport patch](pipeline/synapse/transport.patch) adds typed query parameters, alert ID validation, the read credential, and HTTP timeouts. Generation uses Synapse CLI `0.1.9` with deterministic tool names and its keyless local mode. The app image runs the reviewed Python artifact with the MCP SDK. [Synapse CLI](https://2ndbrainlabs.ai/synapse/docs)
+The generator exposes five reads for alerts, flows, host history, and model status. The reviewed [transport patch](pipeline/synapse/transport.patch) adds typed parameters, scoped credentials, and HTTP timeouts. Generation uses Synapse CLI `0.1.9` with deterministic tool names and its keyless local mode. The app image runs the reviewed Python artifact with the MCP SDK. [Synapse CLI](https://2ndbrainlabs.ai/synapse/docs)
 
 On a fresh local test project, run the Compose integration checks in this order. They exercise the fixture queue, pause a replay, restart FastAPI, and compare two completed replays.
 
@@ -66,3 +65,16 @@ docker compose -f compose.yaml -f compose.benchmark.yaml up --build --wait
 ```
 
 The build includes the synthetic fixture. The benchmark override mounts the local bundle read-only. [Baseline results and evaluation protocol](docs/moat-detector-baseline.md)
+
+## Investigate an alert
+
+Start a replay, pick an alert, and select **Investigate alert**. Moat shows the tool activity, the archived flow evidence, and local references. A follow-up about this week uses the seven days ending at the case’s replay timestamp. [Investigation behavior and runbooks](docs/moat-investigation.md)
+
+Set `ANTHROPIC_API_KEY` in the ignored `.env` to enable Claude assessments. The default model is `claude-haiku-5-5`. Set `MOAT_ANTHROPIC_MODEL` to choose another supported Claude model. Redeploy the app container to load the environment. If the provider is unavailable, the investigation reports an inconclusive result with whatever evidence it collected.
+
+Run the default smoke against the synthetic replay. Use `--live` for one live Claude call on that same synthetic fixture once the key is configured.
+
+```sh
+docker compose exec -T moat-app python - < tests/module3_smoke.py
+docker compose exec -T moat-app python - --live < tests/module3_smoke.py
+```

@@ -24,6 +24,7 @@ services:
       DATABASE_URL: postgresql://moat:${MOAT_DB_PASSWORD:?Set MOAT_DB_PASSWORD in .env}@db:5432/moat
       MOAT_READ_TOKEN: ${MOAT_READ_TOKEN:?Set MOAT_READ_TOKEN in .env}
       MOAT_REPLAY_TOKEN: ${MOAT_REPLAY_TOKEN:-}
+      MOAT_INVESTIGATION_TOKEN: ${MOAT_INVESTIGATION_TOKEN:-}
       MOAT_REPLAY_INTERVAL: ${MOAT_REPLAY_INTERVAL:-1}
       MOAT_REPLAY_BATCH_SIZE: ${MOAT_REPLAY_BATCH_SIZE:-8}
     depends_on:
@@ -41,11 +42,14 @@ services:
       dockerfile: deployment/Dockerfile
       args:
         DEPENDENCY_GROUP: app
-    command: [streamlit, run, ui/app.py, --server.address=0.0.0.0, --server.port=8501, --server.headless=true, --browser.gatherUsageStats=false]
+    command: [python, -m, streamlit, run, ui/app.py, --server.address=0.0.0.0, --server.port=8501, --server.headless=true, --browser.gatherUsageStats=false]
     environment:
       ENDPOINT_BASE_URL: http://detector-api:8000
       MOAT_READ_TOKEN: ${MOAT_READ_TOKEN:?Set MOAT_READ_TOKEN in .env}
       MOAT_REPLAY_TOKEN: ${MOAT_REPLAY_TOKEN:-}
+      MOAT_INVESTIGATION_TOKEN: ${MOAT_INVESTIGATION_TOKEN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MOAT_ANTHROPIC_MODEL: ${MOAT_ANTHROPIC_MODEL:-claude-haiku-5-5}
     ports:
       - "127.0.0.1:${MOAT_UI_PORT:-8501}:8501"
     depends_on:

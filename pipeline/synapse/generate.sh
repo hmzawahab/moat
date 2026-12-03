@@ -18,7 +18,7 @@ cd "$scratch"
 SYNAPSE_TELEMETRY=0 npm exec --registry=https://registry.npmjs.org --yes \
     --package=@2ndbrainlabs-ai/synapse-cli@0.1.9 -- synapse build \
     --local --provider ollama --auto --discover --server-name moat-detector \
-    --endpoints 'GET /v1/alerts,GET /v1/alerts/{alert_id}'
+    --endpoints 'GET /v1/alerts,GET /v1/alerts/{alert_id},GET /v1/hosts/{host_id}/history,GET /v1/flows/{flow_id},GET /v1/model/status'
 
 patch -s synapse_auto_server.py "$output_dir/transport.patch"
 if [ "${1:-}" = --check ]; then

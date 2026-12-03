@@ -64,4 +64,4 @@ class ModelStatus(BaseModel):
     dataset: str
     model_version: str
     revision: str
-    threshold: float
+    threshold: float | None

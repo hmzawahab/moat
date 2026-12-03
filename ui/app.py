@@ -4,12 +4,15 @@ from uuid import uuid4
 import requests
 import streamlit as st
 
+from ui.investigation import investigation_panel
+
 st.set_page_config(page_title="Moat")
 st.title("Moat")
 
 base_url = os.environ["ENDPOINT_BASE_URL"]
 read_headers = {"X-Moat-Read-Token": os.environ["MOAT_READ_TOKEN"]}
 replay_token = os.environ.get("MOAT_REPLAY_TOKEN")
+investigation_token = os.environ.get("MOAT_INVESTIGATION_TOKEN")
 
 
 def read(path):
@@ -86,6 +89,8 @@ def replay_panel():
         })
     else:
         st.info("No alerts in this replay so far.")
+
+    investigation_panel(base_url, investigation_token, current, items)
 
 
 replay_panel()

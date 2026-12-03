@@ -35,7 +35,9 @@ async def main():
         ) as session:
             await session.initialize()
             tools = (await session.list_tools()).tools
-            assert {tool.name for tool in tools} == {"list_alerts", "get_alert"}
+            assert {tool.name for tool in tools} == {
+                "list_alerts", "get_alert", "host_history", "get_flow", "model_status",
+            }
             default_queue = await session.call_tool("list_alerts", {})
             assert not default_queue.isError
             assert [item["alert_id"] for item in default_queue.structuredContent["items"]] == [

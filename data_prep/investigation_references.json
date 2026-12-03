@@ -1,0 +1,55 @@
+{
+  "version": "attack-20.1-moat-1",
+  "upstream": "https://github.com/mitre-attack/attack-stix-data/blob/a8db2f52eb933c9c99060c123e088b3326d3a607/enterprise-attack/enterprise-attack-20.1.json",
+  "documents": [
+    {
+      "source_id": "T1046",
+      "title": "Network Service Discovery",
+      "url": "https://attack.mitre.org/techniques/T1046/",
+      "version": "MITRE ATT&CK Enterprise v20.1",
+      "description": "Discovery may involve enumerating services on reachable systems. Compare repeated short network flows with known inventory and administrative activity. Check destination diversity and service telemetry before attributing the observation."
+    },
+    {
+      "source_id": "T1498",
+      "title": "Network Denial of Service",
+      "url": "https://attack.mitre.org/techniques/T1498/",
+      "version": "MITRE ATT&CK Enterprise v20.1",
+      "description": "Traffic that exhausts network capacity can degrade a service. A packet or byte volume anomaly should be compared with throughput, packet loss, and measured service availability. Flow aggregates establish volume rather than service impact."
+    },
+    {
+      "source_id": "T1110",
+      "title": "Brute Force",
+      "url": "https://attack.mitre.org/techniques/T1110/",
+      "version": "MITRE ATT&CK Enterprise v20.1",
+      "description": "Repeated credential validation failures may indicate attempted unauthorized access. Corroborate repeated connections with authentication results and an approved-activity baseline. Network flow metadata cannot reveal credential attempts or account compromise."
+    },
+    {
+      "source_id": "T1071",
+      "title": "Application Layer Protocol",
+      "url": "https://attack.mitre.org/techniques/T1071/",
+      "version": "MITRE ATT&CK Enterprise v20.1",
+      "description": "Ordinary application protocols can carry malicious communications. Compare recurring peer traffic with expected applications and use available endpoint and protocol logs. Regular timing or traffic volume alone is weak evidence of command and control."
+    },
+    {
+      "source_id": "RB-VALIDATE",
+      "title": "Validate an anomalous flow",
+      "url": "docs/moat-investigation.md#validate-an-anomalous-flow",
+      "version": "Moat runbooks v1",
+      "description": "Review the selected alert, flow direction, byte counts, packet counts, duration, host context and model score. Check the observed replay time and coverage before treating abnormal traffic as malicious. Ask the analyst to corroborate incomplete evidence and record uncertainty."
+    },
+    {
+      "source_id": "RB-COVERAGE",
+      "title": "Review host history and coverage",
+      "url": "docs/moat-investigation.md#review-host-history-and-coverage",
+      "version": "Moat runbooks v1",
+      "description": "A week of host history means seven days up to the captured replay time. Cite available flow records and report earliest and latest returned events. Mention sampled history, missing log coverage and any page limit. An empty result means the archive has no matching returned records."
+    },
+    {
+      "source_id": "RB-RESPONSE",
+      "title": "Review a proposed response",
+      "url": "docs/moat-investigation.md#review-a-proposed-response",
+      "version": "Moat runbooks v1",
+      "description": "An analyst should compare a suspicious flow with authorized activity, document impact and dependencies, and review a simulated response only when there is corroborating evidence. Keep decisions reversible and preserve audit context."
+    }
+  ]
+}

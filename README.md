@@ -93,3 +93,15 @@ The dashboard AppTest suite covers empty and degraded states, stable alert selec
 ```sh
 uv run --all-groups --locked pytest -q tests/test_dashboard.py
 ```
+
+## Contributors
+
+FYP-45 team project, MAJU, December 2026.
+
+| Contributor | GitHub | Responsibility |
+| --- | --- | --- |
+| Hamza Wahab | [@hmzawahab](https://github.com/hmzawahab) | TODO: replace with the modules Hamza built (for example detector pipeline, replay API, analyst dashboard, deployment) |
+| Abdul Rehman | [@Dimago11](https://github.com/Dimago11) | TODO: replace with the modules Abdul Rehman built |
+| Muhammad Hamza | [@muhammad-hmza](https://github.com/muhammad-hmza) | TODO: replace with the modules Muhammad Hamza built |
+
+The history is a single squashed commit authored through one development machine, so `git log` does not attribute modules. Update the table above. Anyone reviewing this repository should use the table rather than commit counts.

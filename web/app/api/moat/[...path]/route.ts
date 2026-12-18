@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { currentUser, previewCookie, sameOrigin, site } from "@/lib/server/access";
 
 const rules = [
+  ["GET", /^live\/status$/, "read", []],
   ["GET", /^model\/status$|^replays\/current$/, "read", []],
   ["GET", /^replays\/[0-9a-f]{32}\/timeline$/, "read", ["through", "host_id"]],
   ["GET", /^alerts$/, "read", ["run_id", "through", "limit", "offset", "severity"]],
@@ -37,6 +38,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     return NextResponse.json({ detail: "Use the dashboard to submit this action." }, { status: 403 });
   }
   const path = (await context.params).path.join("/");
+  if (path === "live/status" && (access.mode !== "local" || !process.env.MOAT_LIVE_CIDR)) {
+    return NextResponse.json({ detail: "Live monitoring is unavailable." }, { status: 404 });
+  }
   const rule = rules.find(([method, pattern]) => request.method === method && pattern.test(path));
   if (!rule) return NextResponse.json({ detail: "Unknown dashboard request." }, { status: 404 });
   const [, , scope, parameters] = rule;

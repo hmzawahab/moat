@@ -2,7 +2,7 @@
 
 FYP-45 · 3 December 2026 · Proposed for review
 
-The first public demo will use Next.js with shadcn/ui, following the local Streamlit prototype. The migration keeps FastAPI and PostgreSQL for replay and decisions and adds a private Python HTTP entry point for the investigation workflow. [Next.js dashboard](../../../web/README.md)
+The local demo uses Next.js with shadcn/ui, following the Streamlit prototype. The migration keeps FastAPI and PostgreSQL for replay and decisions and adds a private Python HTTP entry point for the investigation workflow. [Next.js dashboard](../../../web/README.md)
 
 ## 1. Scope and success criteria
 
@@ -128,12 +128,12 @@ Use standard theme settings, visible labels, keyboard operability and text equiv
 | **3. Investigation and retrieval** | Connect the five detector read tools, add the Chroma index and the bounded assessment workflow. Use NVIDIA NIM for the demo and keep Claude as an optional provider. Return structured assessments and follow-ups. | Fixture tests cover evidence IDs, tool allowlist, run/time scope, missing context, timeouts and citation checks. Run a live smoke with the configured provider on a sanitized fixture before calling the module complete. |
 | **4. Decisions and adaptation** | Implement analyst authorization, simulated blocking, feedback, approved candidate jobs and promotion. | Verify rejection, duplicate submission, expiry, concurrent approval and unauthorized writes. Exercise the feedback-to-candidate path. Prove candidate failure leaves the active model intact, and promotion affects subsequent replay rows only. |
 | **5. Analyst dashboard** | Assemble the queue, timeline, investigation, decisions, model status and chat with the library components above. | Run AppTest and a browser smoke for the four demo tasks. Verify empty and degraded states and ensure selecting a different alert or rerunning the page cannot replay a decision or show a prior session’s chat. |
-| **6. Evaluation and release** | Run the frozen evaluation, publish results, prepare the public repo and deliver the README diagram, live demo URL and two-minute walkthrough. | Pass GitHub Actions tests and container builds. Exercise the four demo tasks on the deployed revision, verify role checks and state after restart, and record detector and triage metrics. Verify the README, live URL and video. |
+| **6. Evaluation and local handoff** | Run the frozen detector and investigation evaluations, record a two-minute local walkthrough, and prepare the matched analyst timing study. | Exercise the four tasks locally. Verify role checks and state after restart in the local smoke test. Record detector and model verdict metrics, and measure analyst timing with human reviewers. |
 
 After each module, send the user the deliverables, test commands and actual outcomes, any remaining limitations, and the next module’s scope. Wait for the user to move on before starting it. Record a blocked or skipped check as such and keep the module open if it is required for acceptance.
 
-### Deployment and release
+### Local verification and handoff
 
-Use Docker Compose for the Streamlit prototype and the documented loopback setup for Next.js development. The public demo needs an authenticated Next.js service, private replay and investigation services, and durable PostgreSQL. Keep API docs on the private services. Use GitHub Actions for tests and image builds. Verify the hosting plan, cost, and access before provisioning. [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting) · [Render service types](https://render.com/docs/service-types)
+Run the Next.js dashboard, FastAPI, and PostgreSQL locally with `python3 deployment/local_preview.py`. The launcher uses Docker Compose and checks detector access through the loopback dashboard. The Streamlit prototype has a separate Compose entry point. Verify sign-in roles and state persistence with the local HTTPS smoke test. Keep API docs on the private services. GitHub Actions runs the tests and the local launcher. [Local preview and checks](../../../web/README.md)
 
-CI uses a small local fixture and a fake model provider by default. Run the live provider smoke and the held-out evaluation explicitly with the configured account and budget. Treat LangSmith tracing as a stretch goal with sanitized payloads. The release checklist includes dataset and reference attribution, a reproducible seed, startup and reset commands, deployed revision, and a recorded fallback demo for provider outages.
+CI uses a small local fixture and a fake model provider by default. Run the live provider smoke and the held-out evaluation explicitly with the configured account and budget. Treat LangSmith tracing as a stretch goal with sanitized payloads. The handoff includes dataset and reference attribution, a reproducible seed, startup and reset commands, the tested revision, and the local walkthrough.

@@ -13,8 +13,11 @@ const signInMessages: Record<string, string> = {
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ login?: string }> }) {
   const access = site(await headers());
-  const user = access && await currentUser(access, await cookies());
-  if (user) return <MoatWorkspace role={user.role} hosted={access.mode === "oidc"} />;
+  const cookieStore = await cookies();
+  const user = access && await currentUser(access, cookieStore);
+  if (user) return <MoatWorkspace role={user.role} hosted={access.mode === "oidc"}
+    liveEnabled={access.mode === "local" && Boolean(process.env.MOAT_LIVE_CIDR)}
+    sidebarOpen={cookieStore.get("sidebar_state")?.value !== "false"} />;
   const { login } = await searchParams;
   const notice = login && Object.hasOwn(signInMessages, login) ? signInMessages[login] : undefined;
   return <main className="grid min-h-dvh place-items-center bg-muted/45 p-6">

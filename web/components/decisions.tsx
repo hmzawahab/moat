@@ -2,10 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ShieldBan } from "lucide-react";
+import { Alert as Notice, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -53,12 +58,12 @@ function ProposalReview({ plan, now, update }: { plan: Proposal; now: number; up
     </Table>}
     {plan.args.feedback && <p className="text-xs text-muted-foreground">{plan.args.feedback.length} reviewed {plan.args.feedback.length === 1 ? "flow" : "flows"}</p>}
     {!plan.decision && (expired ? <p role="status" className="text-xs text-muted-foreground">This preview expired. Request a fresh preview.</p> :
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild><Button size="sm" variant="outline">Review proposal</Button></DialogTrigger>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>
+      <AlertDialog open={open} onOpenChange={next => { if (!pending) setOpen(next); }}>
+        <AlertDialogTrigger asChild><Button size="sm" variant="outline">Review proposal</Button></AlertDialogTrigger>
+        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto data-[size=default]:sm:max-w-lg">
+          <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription>
             {plan.args.effect ?? (plan.kind === "train" ? "Evaluate reviewed feedback against frozen validation limits." : "Use this detector for subsequent replay flows.")}
-          </DialogDescription></DialogHeader>
+          </AlertDialogDescription></AlertDialogHeader>
           <dl className="grid gap-2 rounded-lg border bg-muted/40 p-3 text-xs">
             {Object.entries({ Replay: plan.run_id, Detector: plan.model_version, Target: plan.args.host_id,
               Alert: plan.args.alert_id, Flow: plan.args.flow_id, Candidate: plan.args.candidate_version,
@@ -70,11 +75,14 @@ function ProposalReview({ plan, now, update }: { plan: Proposal; now: number; up
               <code className="break-all">{row.flow_id}</code><span>{row.verdict.replaceAll("_", " ")}</span>
             </div>)}
           </div> : null}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <DialogFooter><Button disabled={pending} variant="outline" onClick={() => void decide("reject")}>Reject</Button>
-            <Button disabled={pending} onClick={() => void decide("approve")}><Check /> Approve</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>)}
+          {error && <Notice variant="destructive"><AlertDescription>{error}</AlertDescription></Notice>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <Button disabled={pending} variant="outline" onClick={() => void decide("reject")}>Reject</Button>
+            <Button disabled={pending} onClick={() => void decide("approve")}><Check /> Approve</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>)}
   </div>;
 }
 
@@ -115,13 +123,22 @@ export function CaseDecisions({ alert }: { alert: Alert }) {
     <Button variant="outline" size="sm" disabled={pending} onClick={() => void preview()}><ShieldBan /> Preview simulated block</Button>
     {plan && <ProposalReview key={plan.proposal_id} plan={plan} now={now} update={setPlan} />}
     <form onSubmit={event => { event.preventDefault(); void save(); }} className="space-y-3 border-t pt-4">
-      <label htmlFor="analyst-verdict" className="block text-sm font-medium">Analyst verdict</label>
-      <NativeSelect id="analyst-verdict" required className="w-full"
-        value={verdict} onChange={e => setVerdict(e.target.value)}>
-        <NativeSelectOption value="">Choose a verdict</NativeSelectOption><NativeSelectOption value="confirmed">Confirmed</NativeSelectOption>
-        <NativeSelectOption value="false_alarm">False alarm</NativeSelectOption><NativeSelectOption value="uncertain">Uncertain</NativeSelectOption>
-      </NativeSelect>
-      <Textarea aria-label="Reason" placeholder="Reason (optional)" maxLength={320} value={reason} onChange={e => setReason(e.target.value)} />
+      <FieldGroup className="gap-3">
+        <Field>
+          <FieldLabel htmlFor="analyst-verdict">Analyst verdict</FieldLabel>
+          <NativeSelect id="analyst-verdict" required className="w-full"
+            value={verdict} onChange={event => setVerdict(event.target.value)}>
+            <NativeSelectOption value="">Choose a verdict</NativeSelectOption>
+            <NativeSelectOption value="confirmed">Confirmed</NativeSelectOption>
+            <NativeSelectOption value="false_alarm">False alarm</NativeSelectOption>
+            <NativeSelectOption value="uncertain">Uncertain</NativeSelectOption>
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="verdict-reason">Reason (optional)</FieldLabel>
+          <Textarea id="verdict-reason" maxLength={320} value={reason} onChange={event => setReason(event.target.value)} />
+        </Field>
+      </FieldGroup>
       <Button disabled={pending || !verdict} size="sm" type="submit">Save verdict</Button>
     </form>
     {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}

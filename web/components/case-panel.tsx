@@ -2,9 +2,13 @@
 
 import { useState } from "react";
 import { ArrowRight, ExternalLink, Search, SendHorizontal } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Alert as Notice, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,10 +28,15 @@ export function CasePanel({ alert, through, close, analyst }: {
   alert?: Alert; through?: string; close: () => void; analyst: boolean;
 }) {
   if (!alert || !through) return <Card className="h-full">
-    <CardHeader><CardTitle>Case review</CardTitle><CardDescription>
-      {analyst ? "Select an alert to inspect its evidence, investigate, or record a decision." : "Select an alert to inspect its evidence."}
-    </CardDescription></CardHeader>
-    <CardContent className="flex min-h-28 items-center justify-center text-muted-foreground"><Search className="size-6" aria-hidden="true" /></CardContent>
+    <CardContent>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon"><Search /></EmptyMedia>
+          <EmptyTitle>Case review</EmptyTitle>
+          <EmptyDescription>Select an alert to open its evidence.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    </CardContent>
   </Card>;
   return <Card className="min-w-0">
     <CardHeader>
@@ -92,11 +101,14 @@ function InvestigationPanel({ alert, through }: { alert: Alert; through: string 
       <Search /> {results.length ? "Run investigation again" : "Investigate alert"}
     </Button>
     {pending && <p role="status" className="text-sm text-muted-foreground">Gathering archived evidence and references…</p>}
-    {(history?.error || error) && <p role="alert" className="text-sm text-destructive">{error || history?.error}</p>}
+    {(history?.error || error) && <Notice variant="destructive"><AlertDescription>{error || history?.error}</AlertDescription></Notice>}
     {results.map(result => <InvestigationResult key={result.scope.case_id} result={result} runId={alert.run_id} />)}
     {results.length > 0 && <form className="space-y-2" onSubmit={event => { event.preventDefault(); if (draft.trim()) void investigate(draft.trim()); }}>
-      <Textarea aria-label="Ask about host history" placeholder="Ask about this host’s replay history" maxLength={320}
-        value={draft} onChange={event => setDraft(event.target.value)} />
+      <Field>
+        <FieldLabel htmlFor="host-history-question">Ask about host history</FieldLabel>
+        <Textarea id="host-history-question" placeholder="What changed for this host?" maxLength={320}
+          value={draft} onChange={event => setDraft(event.target.value)} />
+      </Field>
       <Button size="sm" type="submit" disabled={pending || !draft.trim()}><SendHorizontal /> Send follow-up</Button>
     </form>}
   </div>;
@@ -106,7 +118,7 @@ function InvestigationResult({ result, runId }: { result: Investigation; runId: 
   const [flowId, setFlowId] = useState("");
   return <div className="space-y-2 border-t pt-3">
     {result.question && <p className="ml-6 rounded-lg bg-muted px-3 py-2 text-sm">{result.question}</p>}
-    <div className="space-y-3 rounded-lg border p-3 text-sm">
+    <Card size="sm"><CardContent className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2"><Badge variant="outline" className="capitalize">{result.assessment.verdict.replaceAll("_", " ")}</Badge>
         {result.provider_model && !result.reason && <span className="break-all text-xs text-muted-foreground">{result.provider_model}</span>}</div>
       {result.reason && <p role="status" className="text-xs text-muted-foreground">{result.reason}</p>}
@@ -120,22 +132,28 @@ function InvestigationResult({ result, runId }: { result: Investigation; runId: 
         </NativeSelect>
         {flowId && <FlowPanel runId={runId} flowId={flowId} through={result.scope.through} />}
       </div>}
-      {result.sources.length > 0 && <details className="text-xs">
-        <summary className="cursor-pointer">References</summary>
-        <ul className="mt-2 space-y-2">{result.sources.map(source => {
-          const name = `${source.source_id} · ${source.title}`;
-          return <li key={source.source_id}>
-            {source.url.startsWith("https://attack.mitre.org/techniques/") ?
-              <a className="inline-flex items-center gap-1 underline" href={source.url} target="_blank" rel="noreferrer">{name}<ExternalLink size={12} /></a> : name}
-            {result.assessment.source_ids.includes(source.source_id) && <span className="ml-1 text-muted-foreground">· cited</span>}
-          </li>;
-        })}</ul>
-      </details>}
-      {result.trace.length > 0 && <details className="text-xs">
-        <summary className="cursor-pointer">Investigation activity</summary>
-        <ul className="mt-2 space-y-1 text-muted-foreground">{result.trace.map((item, index) =>
-          <li key={`${item.at}-${index}`}>{replayTime(item.at)} UTC · {item.tool} · {item.detail}</li>)}</ul>
-      </details>}
-    </div>
+      {(result.sources.length > 0 || result.trace.length > 0) && <Accordion type="multiple">
+        {result.sources.length > 0 && <AccordionItem value="references">
+          <AccordionTrigger>References</AccordionTrigger>
+          <AccordionContent>
+            <ul className="space-y-2 text-xs">{result.sources.map(source => {
+              const name = `${source.source_id} · ${source.title}`;
+              return <li key={source.source_id}>
+                {source.url.startsWith("https://attack.mitre.org/techniques/") ?
+                  <a className="inline-flex items-center gap-1" href={source.url} target="_blank" rel="noreferrer">{name}<ExternalLink size={12} /></a> : name}
+                {result.assessment.source_ids.includes(source.source_id) && <span className="ml-1 text-muted-foreground">· cited</span>}
+              </li>;
+            })}</ul>
+          </AccordionContent>
+        </AccordionItem>}
+        {result.trace.length > 0 && <AccordionItem value="activity">
+          <AccordionTrigger>Investigation activity</AccordionTrigger>
+          <AccordionContent>
+            <ul className="space-y-1 text-xs text-muted-foreground">{result.trace.map((item, index) =>
+              <li key={`${item.at}-${index}`}>{replayTime(item.at)} UTC · {item.tool} · {item.detail}</li>)}</ul>
+          </AccordionContent>
+        </AccordionItem>}
+      </Accordion>}
+    </CardContent></Card>
   </div>;
 }

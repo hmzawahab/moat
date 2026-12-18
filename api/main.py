@@ -1,5 +1,6 @@
 import os
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from hmac import compare_digest
 from pathlib import Path
 from threading import Event, Thread
@@ -18,6 +19,7 @@ from api.contracts import (
 )
 from api.detectors import DetectorRegistry
 from api.investigations import SCOPE_HEADER, authorize_scoped_read, router as investigation_routes
+from api import live
 from api.replay import ReplayError, apply_command, read_run, run_worker
 from api.store import connect
 from pipeline.adaptation import AdaptationCorpus
@@ -68,17 +70,22 @@ async def lifespan(app: FastAPI):
     if not 0.1 <= adapt_interval <= 300 or not 1 <= min_per_class <= 32:
         raise RuntimeError("Invalid adaptation interval or class minimum")
 
+    app.state.live_config = live.configuration()
     with connect() as db:
         db.execute(Path(__file__).with_name("fixture.sql").read_text())
         db.execute(Path(__file__).with_name("replay.sql").read_text())
         db.execute(Path(__file__).with_name("investigations.sql").read_text())
         db.execute(Path(__file__).with_name("decisions.sql").read_text())
         registry.initialize(db)
+        if app.state.live_config:
+            live.initialize(db)
     stop = Event()
     app.state.workers = [Thread(target=run_worker, args=(connect, registry, stop, interval, batch_size), daemon=True)]
     if analyst_secret:
         app.state.workers.append(Thread(target=run_adaptation,
                                        args=(connect, registry, corpus, stop, adapt_interval, min_per_class), daemon=True))
+    if app.state.live_config:
+        app.state.workers.append(Thread(target=live.expire, args=(stop,), daemon=True))
     for worker in app.state.workers:
         worker.start()
     try:
@@ -113,6 +120,15 @@ def require_controller(request: Request, token: Annotated[str | None, Depends(re
 
 READ = [Depends(require_read)]
 CONTROL = [Depends(require_controller)]
+
+
+@app.get("/v1/live/status", dependencies=READ)
+def live_status(request: Request):
+    config = request.app.state.live_config
+    if config is None or getattr(request.state, "investigation_scope", None) is not None:
+        raise HTTPException(status_code=404, detail="Live monitoring is unavailable")
+    with connect() as db:
+        return live.snapshot(db, *config, datetime.now(UTC))
 
 
 def selected_run(db, run_id):

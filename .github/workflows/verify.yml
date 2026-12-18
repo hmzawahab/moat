@@ -35,6 +35,8 @@ jobs:
         with:
           node-version: "24"
       - run: uv run --all-groups --locked pytest -q
+        env:
+          MOAT_TEST_DATABASE_URL: postgresql://moat:moat-ci-fixture@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/moat
       - run: sh pipeline/synapse/generate.sh --check
       - run: npm install --global pnpm@12.18.0
       - working-directory: web
@@ -55,5 +57,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --tag moat-dashboard:ci ./web
-      - run: docker build --build-arg DEPENDENCY_GROUP=hosted --file deployment/Dockerfile --tag moat-backend:ci .
+      - name: Build images and verify the local dashboard can read the detector
+        run: python3 deployment/local_preview.py --build

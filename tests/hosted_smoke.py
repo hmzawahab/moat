@@ -126,9 +126,12 @@ class DashboardProxy(QuietHandler):
             response = connection.getresponse()
             body = response.read()
             self.send_response(response.status)
+            # This HTTP/1.0 proxy closes after each response. Forwarding Node's
+            # Keep-Alive would let the TLS client reuse a socket as it closes.
             for key, value in response.getheaders():
-                if key.lower() not in {"transfer-encoding", "content-length", "connection"}:
+                if key.lower() not in {"transfer-encoding", "content-length", "connection", "keep-alive"}:
                     self.send_header(key, value)
+            self.send_header("Connection", "close")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -170,7 +173,9 @@ def smoke(public, certificate, issuer, review_flow_id):
 
     guest = requests.Session()
     guest.verify = str(certificate)
-    assert "Sign in to the analyst workspace" in guest.get(public, timeout=10).text
+    landing = guest.get(public, timeout=10)
+    assert "Sign in to the analyst workspace" in landing.text
+    assert landing.headers.get("Connection") == "close" and "Keep-Alive" not in landing.headers
     assert guest.get(public + "/api/moat/model/status", timeout=5).status_code == 401
 
     unauthorized, _ = login("unlisted-fixture", "/?login=denied")

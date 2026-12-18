@@ -2,11 +2,25 @@
 
 Moat is the network intrusion detection and triage demo. See the [architecture, requirements, and module checkpoints](docs/superpowers/specs/2026-12-03-moat-design.md).
 
-The [Next.js dashboard](web/README.md) uses shadcn/ui for the analyst workspace and supports light, dark, and system themes. The Compose instructions below run the Streamlit demo.
+The [Next.js dashboard](web/README.md) uses shadcn/ui for the analyst workspace and supports light, dark, and system themes.
 
-Moat replays archived flows through a Random Forest detector. FastAPI stores replay progress, alerts, and analyst decisions in PostgreSQL. Streamlit provides the replay controls, investigation panel, simulated block approvals, and detector adaptation.
+Moat replays archived flows through a Random Forest detector. FastAPI stores replay progress, alerts, and analyst decisions in PostgreSQL. The dashboard provides replay controls, scoped investigation with evidence citations, simulated block approvals, and detector adaptation.
 
 ## Run locally
+
+For the opt-in live traffic workflow, see the [NetFlow monitoring pilot](docs/moat-live-beta.md#run-the-monitoring-pilot).
+
+Start Docker and run this from the repository root with Python 3:
+
+```sh
+python3 deployment/local_preview.py
+```
+
+Open [localhost:3000](http://localhost:3000/) and choose **Start replay**. The first launch builds the dashboard and detector, generates private service credentials in `.env.local-preview`, and prepares a synthetic replay. Keep this file with the checkout. PostgreSQL retains your alerts and decisions in a Docker volume. For live assessments, set `NVIDIA_API_KEY` in your shell or in `.env.local-preview` and run the same command again.
+
+The services restart with Docker unless you explicitly stop them. Use `python3 deployment/local_preview.py stop` to stop this checkout’s workspace. Start it again with the original command. Pass `--build` after editing the application, or `--port 3001` to start on a different local port.
+
+### Streamlit dashboard
 
 Use Python 3.12 and Docker with the Compose plugin. Generate the local credentials once from the repo root. Keep the existing `.env` when reusing the project database.
 
@@ -68,6 +82,8 @@ docker compose -f compose.yaml -f compose.benchmark.yaml up --build --wait
 ```
 
 The build includes the synthetic fixture. The benchmark override mounts the local bundle read-only. [Baseline results and evaluation protocol](docs/moat-detector-baseline.md)
+
+The release evaluation reproduced the detector result on 40,000 held-out flows and checked investigation behavior on 50 selected alerts. [Results, reproduction steps, and limitations](docs/moat-release-evaluation.md)
 
 ## Operate the analyst dashboard
 

@@ -1,0 +1,19 @@
+services:
+  db:
+    restart: unless-stopped
+
+  detector-api:
+    restart: unless-stopped
+    environment:
+      MOAT_AUTH_MODE: local
+      MOAT_LIVE_CIDR: ${MOAT_LIVE_CIDR:-}
+      MOAT_LIVE_BYTES_PER_MINUTE: ${MOAT_LIVE_BYTES_PER_MINUTE:-100000000}
+      MOAT_LIVE_TRUST_UNSAMPLED_EXPORTER: ${MOAT_LIVE_TRUST_UNSAMPLED_EXPORTER:-0}
+
+  dashboard:
+    restart: unless-stopped
+    environment:
+      MOAT_AUTH_MODE: local
+      MOAT_LOCAL_PREVIEW: "1"
+      MOAT_PUBLIC_ORIGIN: http://localhost:${MOAT_NEXT_PORT:-3000}
+      MOAT_LIVE_CIDR: ${MOAT_LIVE_CIDR:-}

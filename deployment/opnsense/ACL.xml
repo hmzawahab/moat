@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<acl>
+  <page-moat-firewall-pilot>
+    <name>Moat: Pilot Block Alias</name>
+    <patterns>
+      <pattern>api/firewall/alias_util/aliases</pattern>
+      <pattern>api/firewall/alias_util/list/MoatPilotBlock</pattern>
+      <pattern>api/firewall/alias_util/add/MoatPilotBlock</pattern>
+      <pattern>api/firewall/alias_util/delete/MoatPilotBlock</pattern>
+    </patterns>
+  </page-moat-firewall-pilot>
+</acl>

@@ -2,6 +2,8 @@
 
 The analyst workspace uses Next.js App Router, shadcn/ui, and Recharts. Choose light, dark, or system appearance in the header. Use the queue to select an alert, open its evidence, ask a follow-up, and preview a simulated decision. The Detector and Audit sections show adaptations and recorded decisions.
 
+The workspace composes the official shadcn/ui Sidebar, Breadcrumb, Empty, Accordion, Button Group, Field, and Alert Dialog with the existing Button, Card, Tabs, Chart, and Table. The sidebar follows the registry’s icon-collapse block and opens as a sheet on narrow screens. Add new primitives from the `radix-nova` registry with `pnpm exec shadcn add <component>`. The sidebar’s media-query hook uses `useSyncExternalStore` to meet the project’s React lint rules. [Sidebar block](https://ui.shadcn.com/blocks/sidebar#sidebar-07) · [CLI](https://ui.shadcn.com/docs/cli)
+
 ## Architecture
 
 ```mermaid
@@ -18,7 +20,11 @@ The Next.js server forwards allowed requests to the private services. Its sessio
 
 ## Local preview
 
-Use Python 3.12, Node.js 24, pnpm, and a local PostgreSQL instance. Follow the root README for the four service tokens and the detector bundle. Export the same `MOAT_READ_TOKEN`, `MOAT_REPLAY_TOKEN`, `MOAT_INVESTIGATION_TOKEN`, and `MOAT_ANALYST_TOKEN` for the processes that use them. The detector also requires `DATABASE_URL` and `MOAT_BUNDLE_DIR`. Set `NVIDIA_API_KEY` on the investigation service to enable live assessments.
+From the repository root, run `python3 deployment/local_preview.py` with Docker running. Open [localhost:3000](http://localhost:3000/) when the command reports the detector is ready. The script starts the production Next.js build, FastAPI, and PostgreSQL together. [Local startup and NVIDIA configuration](../README.md#run-locally)
+
+### Develop with hot reload
+
+Use Python 3.12, Node.js 24, pnpm, and a local PostgreSQL database with UTF-8 encoding for investigation text. Follow the root README for the four service tokens and the detector bundle. Export the same `MOAT_READ_TOKEN`, `MOAT_REPLAY_TOKEN`, `MOAT_INVESTIGATION_TOKEN`, and `MOAT_ANALYST_TOKEN` for the processes that use them. The detector also requires `DATABASE_URL` and `MOAT_BUNDLE_DIR`. Set `NVIDIA_API_KEY` on the investigation service to enable live assessments.
 
 ```sh
 # Create a local synthetic replay bundle from the repository root.
